@@ -1,6 +1,6 @@
 // Each traffic step reserves its swept path against the same oriented hulls used by player vehicles.
 const StreetPhysics=(()=>{
- const dimensions=[[1.34,2.13],[1.06,2.5],[1.13,2.88],[1.32,4.25],[.43,1.36],[1.06,2.3]];
+ const dimensions=[[1.34,2.13],[1.06,2.5],[1.13,2.88],[1.32,4.25],[.43,1.36],[1.06,2.3],[1.65,3.45]];
  const buckets=new Map(),entries=new Map(),size=14;
  function hull(p,kind=p.kind){
   const [w,d]=dimensions[kind]||[.38,.38];

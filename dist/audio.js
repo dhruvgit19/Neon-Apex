@@ -13,7 +13,8 @@
     {idle:27, span:63, wave:'square', cutoff:275, horn:[185,247]},
     {idle:22, span:54, wave:'sawtooth', cutoff:245, horn:[155,196]},
     {idle:83, span:173, wave:'sawtooth', cutoff:940, horn:[540]},
-    {idle:53, span:108, wave:'sawtooth', cutoff:650, horn:[277,349]}
+    {idle:53, span:108, wave:'sawtooth', cutoff:650, horn:[277,349]},
+    {idle:30, span:49, wave:'square', cutoff:235, horn:[123,164]}
   ];
   const emptyStreet = {kind:0, traffic:0, passPan:0, trafficKind:0, siren:0, sirenPan:0, heat:0};
   const nearby = {...emptyStreet};
@@ -237,7 +238,7 @@
   }
   function street(values={}) {
     for (const k of ['kind','trafficKind']) if (values[k]!==undefined)
-      nearby[k]=Math.max(0,Math.min(5,Math.round(Number(values[k])||0)));
+      nearby[k]=Math.max(0,Math.min(vehicles.length-1,Math.round(Number(values[k])||0)));
     for (const k of ['traffic','siren']) if (values[k]!==undefined) nearby[k]=clamp(values[k]);
     for (const k of ['passPan','sirenPan']) if (values[k]!==undefined)
       nearby[k]=Math.max(-1,Math.min(1,Number(values[k])||0));
@@ -267,7 +268,7 @@
     lastPass=nearby.traffic; passTime=t;
   }
   function horn(kind,t,level,stereo) {
-    const profile=vehicles[kind], heavy=kind===2||kind===3;
+    const profile=vehicles[kind], heavy=kind===2||kind===3||kind===6;
     for (const pitch of profile.horn) note(effects,t,pitch,heavy?.53:.28,level*.15,{
       wave:heavy?'sawtooth':'square',cutoff:heavy?730:1450,attack:.025,hold:.74,pan:stereo
     });

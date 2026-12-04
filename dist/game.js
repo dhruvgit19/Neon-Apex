@@ -22,6 +22,7 @@ $('#audio').onclick=()=>soundPanel();setAudio();audioMix();
 const startingDistricts=[
  {name:'Lantern Ward',description:'Night market & street life',place:'market'},
  {name:'Kuro Bay Airport',description:'Departures, runway & flight',place:'airport'},
+ {name:'Fort Meridian',description:'Naval air station & motor pool',place:'meridian'},
  {name:'Vesper Ridge',description:'The hilltop observatory',place:'observatory'}];
 let startingPlace=null;
 function title(){
@@ -31,7 +32,7 @@ function title(){
  $('#explore span').textContent=startingPlace?'Enter '+startingDistricts.find(d=>d.place===startingPlace).name:saved?'Continue exploring':'Enter the city';
 }
 function launch(){const requested=startingPlace;startingPlace=null;City.enter(requested)}
-function guide(){panel('field','<div class="eyebrow"><b></b>KURO BAY</div><h2>Field <span>guide</span></h2><p>Fly from Kuro Bay Airport. Walk through departures to the apron and press E beside an aircraft. W/S changes throttle, A/D turns, Space climbs and Shift descends. Walk up to locals to talk. Take a vehicle to explore the outer districts. Theft and weapon use raise your wanted level. Break contact until the search ends to clear your stars.</p><div class="row"><span>Move / sprint / jump</span><kbd>WASD / Shift / Space</kbd></div><div class="row"><span>Take a ride / talk</span><kbd>E / T</kbd></div><div class="row"><span>Equip / fire</span><kbd>1–3 / J or click</kbd></div><div class="row"><span>Map / pause</span><kbd>M / Esc</kbd></div>',[['Back',close]])}
+function guide(){panel('field','<div class="eyebrow"><b></b>KURO BAY</div><h2>Field <span>guide</span></h2><p>Fly from Kuro Bay Airport or Fort Meridian. Press V in flight for a downward view of the city. Walk through departures to the apron and press E beside an aircraft. W/S changes throttle, A/D turns, Space climbs and Shift descends. Walk up to locals to talk. Take a vehicle to explore the outer districts. Theft and weapon use raise your wanted level. Break contact until the search ends to clear your stars.</p><div class="row"><span>Move / sprint / jump</span><kbd>WASD / Shift / Space</kbd></div><div class="row"><span>Take a ride / talk</span><kbd>E / T</kbd></div><div class="row"><span>Equip / fire</span><kbd>1–3 / J or click</kbd></div><div class="row"><span>Map / pause</span><kbd>M / Esc</kbd></div>',[['Back',close]])}
 $('#navPlay').onclick=launch;$('#navGuide').onclick=guide;$('.brand').onclick=e=>{e.preventDefault();title()};
 modal.addEventListener('cancel',e=>{e.preventDefault();if(modalKind==='audio'){(window.audioBack||close)();return}if(page==='city')City.cancel();else close()});
 function loop(t){const dt=Math.max(0,Math.min(.12,(t-lastFrame)/1000));lastFrame=t;if(page==='city')City.frame(dt,t);requestAnimationFrame(loop)}

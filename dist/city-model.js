@@ -14,13 +14,14 @@ const KuroMap=(()=>{
  {id:'observatory',name:'Vesper Observatory',area:'Vesper Ridge',x:-356,z:349,mark:'V',color:'#b1b2ff'},
  {id:'exchange',name:'Southline Terminal',area:'Southline',x:7,z:-351,mark:'T',color:'#6de2d0'});
  places.push({id:'airport',name:'Kuro Bay Airport',area:'Airport District',x:-365,z:-286,mark:'✈',color:'#8cf1d8'});
- const area=(x,z)=>x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
+ places.push({id:'meridian',name:'Fort Meridian',area:'Meridian Point',x:144,z:278,mark:'M',color:'#f5bf84'});
+ const area=(x,z)=>x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
  return {block,places,area}
 })();
 const CityModel=(()=>{
  const R=Renderer, C=R.hex, palette={road:C('#22323c'),pave:C('#697275'),curb:C('#8b999a'),dark:C('#202c39'),steel:C('#516572'),blue:C('#57d6ef'),pink:C('#f184bc'),gold:C('#ffad68'),white:C('#d8e8df'),plant:C('#34685e'),wood:C('#8e6654')};
  const aircraftMeshes={};
- const obstacles=[],chunks=[],lamps=[],signs=[],parked=[],people=[],traffic=[];let ready=false,emitter,vehicles=[],bodies=[],train,rideShadow;let seed=888017;
+ const obstacles=[],chunks=[],lamps=[],signs=[],parked=[],people=[],traffic=[];let proxyCars=[],radarMesh,coastMesh,ready=false,emitter,vehicles=[],bodies=[],train,rideShadow;let seed=888017;
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647},choice=a=>a[Math.floor(rand()*a.length)],mult=(v,s)=>v.map(n=>n*s);
  const q=(m,x,z,w,d,y,c,mat=0)=>{m.mat=mat;m.quad([x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],c);m.mat=0};
  function box(m,x,y,z,w,h,d,c,mat=0){m.mat=mat;m.box(x,y,z,w,h,d,c);m.mat=0}
@@ -32,7 +33,13 @@ const CityModel=(()=>{
   if(!R.accelerated){for(let y=8;y<h-1;y+=4.6){const cc=mult(accent,.59+.11*Math.sin(y+x));m.quad([x-w*.40,y,z-d*.471],[x+w*.4,y,z-d*.471],[x+w*.4,y+.52,z-d*.471],[x-w*.4,y+.52,z-d*.471],cc);m.quad([x+w*.471,y,z-d*.40],[x+w*.471,y,z+d*.40],[x+w*.471,y+.52,z+d*.40],[x+w*.471,y+.52,z-d*.40],cc)}}
   if(style===0||style===3){for(let k of [-1,1])box(m,x+k*w*.46,5.3,z-d*.469,.19,h-5.3,.15,mult(accent,.78),3)}
   if(style===1){for(let y=11;y<h-3;y+=9.4)box(m,x,y,z,w*.95,.38,d*.95,C('#8299a1'))}
-  box(m,x,h,z,w*.97,.65,d*.97,mult(c,1.4));box(m,x,h+.65,z,w*.68,4+rand()*6,d*.63,c,1);
+  box(m,x,h,z,w*.97,.65,d*.97,mult(c,1.4));const cap=4+rand()*6;box(m,x,h+.65,z,w*.68,cap,d*.63,c,1);
+  const roof=h+.65+cap;
+  if(style===0){for(let i=0;i<3;i++){const xx=x+(i-1)*w*.17;box(m,xx,roof,z,2.1,.7,3.2,palette.steel);for(let k=0;k<3;k++)box(m,xx,roof+.71,z+(k-1)*.75,1.65,.045,.32,palette.dark)}}
+  else if(style===1){ringMesh(m,x,roof,z,w*.21,d*.20,w*.19,d*.18,1.5,c,12);ringMesh(m,x,roof+1.52,z,w*.18,d*.17,w*.17,d*.16,.16,palette.gold,12)}
+  else if(style===2){for(let j=0;j<3;j++)box(m,x,roof+.08,z+(j-1)*d*.145,w*.45,.15,d*.11,C('#456078'))}
+  else{box(m,x,roof,z,w*.41,1.2,d*.31,palette.steel);box(m,x,roof+1.21,z,w*.29,.09,d*.23,palette.dark)}
+
   if(h>59){box(m,x,h+4,z,.36,10,.36,palette.steel);box(m,x,h+14,z,.42,.52,.42,palette.gold,3)}
   if(sign!==null){
    // Shop thresholds, display shelves and recessed double doors give street-level scale.
@@ -78,7 +85,7 @@ const CityModel=(()=>{
  else{const dense=area==='Prism Heights',n=(i+j)%3===0?3:4;for(let k=0;k<n;k++){let x=bx+22+(k%2)*28,z=bz+21+Math.floor(k/2)*29,w=16+rand()*7,d=16+rand()*7,h=(dense?44:17)+rand()**1.4*(dense?88:50),style=Math.floor(rand()*4),id=i===1&&j===-2?5:choice([0,1,3,4,5,6]);tower(m,x,z,w,d,h,style,id)} }
  if(i===0&&j===1){box(m,bx+2,11,bz+29,25,2.45,4.65,C('#3e6576'),1);box(m,bx+2,10.85,bz+29,26,.34,4.98,palette.steel);box(m,bx+2,11.02,bz+26.5,25,.12,.13,palette.blue,3)}
  if(j===2){for(let k of [-1,1])box(m,bx+36,.2,bz+4.5+k*2,.65,9.2,.78,palette.steel);box(m,cx,9.1,bz+4.5,72.03,.75,4.6,C('#5c6773'));box(m,cx,9.84,bz+2.35,72,.16,.12,palette.blue,3);if(i===0){box(m,bx+44,9.85,bz+6.7,30,.54,6.1,palette.curb);poster(m,bx+43,12,bz+3.2,15,3.6,6)}}
- chunks.push({x:cx,z:cz,r:57,h:100,mesh:m.bake()})}
+ chunks.push({x:cx,z:cz,r:57,h:100,mesh:m.bake(true)})}
  function harbor(){for(let j=-6;j<6;j++){let m=new R.Mesh(),z=j*72+36;for(let b=0;b<6;b++){q(m,291,z-30+b*12,23,12.05,.02,palette.pave,5);q(m,346,z-30+b*12,88,12.06,-1,C('#214e66'),7)}box(m,303,.05,z,.29,.62,72,palette.steel);for(let n=0;n<3;n++){bench(m,298,z-20+n*19);light(m,300,z-24+n*24,1)}
  if(j===1||j===-2){const c=palette.gold;for(let k of [-1,1])box(m,298+k*2,.2,z,1.2,23,1.2,c);box(m,311,22,z,32,1.2,1.4,c);box(m,322,15,z,.12,7,.12,palette.steel);box(m,322,13,z,4,2,3.4,C('#a25154'));box(m,348,-.66,z-2,13,3.8,45,C('#354b61'));box(m,348,3,z+10,9,6,9,C('#859597'));for(let k=0;k<3;k++)box(m,349,3,z-15+k*7.5,9,3.6,6.3,k%2?C('#9e604b'):C('#59838e'))}
  chunks.push({x:320,z,r:70,h:30,mesh:m.bake()})}}
@@ -103,11 +110,26 @@ const CityModel=(()=>{
  function vehicle(kind,color){if(kind>=3)return specialVehicle(kind,color);if(kind===0)return R.car(['Kestrel',color,'#e5fc91']);const m=new R.Mesh(),paint=C(color),glass=C('#31566a'),tire=C('#18232e');let w=kind===1?2.05:2.22,d=kind===1?4.95:5.7,h=kind===1?1.67:2.48;
  box(m,0,.28,0,w,.61,d,paint);box(m,0,.85,-.12,w*.91,h-.75,d*(kind===1?.59:.82),paint);box(m,0,.96,d*(kind===1?.266:.374),w*.83,h-.99,.055,glass);for(let s of [-1,1]){box(m,s*w*.461,.99,-.05,.026,h-.98,d*(kind===1?.48:.63),glass);for(let k of [-1,1])box(m,s*w*.47,.14,k*d*.31,.22,.55,.70,tire);box(m,s*w*.34,.55,d*.506,w*.21,.11,.055,C('#b4f6ff'),3);box(m,s*w*.36,.55,-d*.504,w*.20,.13,.05,C('#ff4c53'),3)}
  if(kind===1){box(m,0,h+.095,-.13,.82,.22,.55,C('#ffe393'),3);for(let s of [-1,1])box(m,s*w*.503,.77,0,.024,.11,3.8,tire)}else{box(m,0,h+.09,-.25,1.6,.16,3.6,C('#4d6775'));box(m,0,1.06,-d*.427,1.5,.74,.06,glass)}return m.bake()}
- const types=[{name:'Kestrel GT',max:43,acc:14,scale:.73},{name:'Yoru Cab',max:33,acc:10,scale:1},{name:'Azure Cargo',max:25,acc:7,scale:1},{name:'Meridian Bus',max:21,acc:6,scale:1},{name:'Voltline Bike',max:50,acc:19,scale:1},{name:'Bureau Interceptor',max:40,acc:13,scale:1}];
- function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if(i>=-4||j>=-4)makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,light};chunks.push(...AirportArt.build(kit));for(const k of ['jet','heli'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
+ const types=[{name:'Kestrel GT',max:43,acc:14,scale:.73},{name:'Yoru Cab',max:33,acc:10,scale:1},{name:'Azure Cargo',max:25,acc:7,scale:1},{name:'Meridian Bus',max:21,acc:6,scale:1},{name:'Voltline Bike',max:50,acc:19,scale:1},{name:'Bureau Interceptor',max:40,acc:13,scale:1},{name:'Bastion T-4',max:16,acc:4,scale:1}];
+ function coastline({R,C,q,ringMesh}){
+  const m=new R.Mesh();
+  const water=C('#285464');
+  for(const [xmin,xmax,zmin,zmax] of [[-1550,-504,-1500,1500],[390,1550,-1500,1500],[-504,390,432,1500],[-504,390,-1500,-432]]){
+   for(let x=xmin;x<xmax;x+=128)for(let z=zmin;z<zmax;z+=128){const w=Math.min(128,xmax-x),d=Math.min(128,zmax-z);q(m,x+w/2,z+d/2,w+.02,d+.02,-1.2,water,7)}}
+
+  for(let i=0;i<31;i++){const a=(i+1)*2.399,x=-135+Math.cos(a)*(730+45*Math.sin(i)),z=Math.sin(a)*690;
+   if(x>320&&Math.abs(z)<420)continue;
+   ringMesh(m,x,-4,z,135+i%5*15,88+i%4*16,21,14,22+(i*19)%61,C(i%2?'#516b67':'#566e70'),9,a)}
+  return m.bake()
+ }
+ function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,light};chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
- vehicles=[vehicle(0,'#799f91'),vehicle(1,'#d7a337'),vehicle(2,'#75909e'),vehicle(3,'#418d90'),vehicle(4,'#a06b59'),vehicle(5,'#91a5b0')];const t=new R.Mesh();for(let i=0;i<3;i++){let x=i*10;box(t,x,0,0,9.6,2.25,3,C('#a9bec2'));box(t,x,1.2,-1.52,8.6,.64,.04,C('#39718a'));box(t,x,1.2,1.52,8.6,.64,.04,C('#39718a'));box(t,x,.56,0,9.62,.15,3.05,palette.blue,3)}train=t.bake();
+ vehicles=[vehicle(0,'#799f91'),vehicle(1,'#d7a337'),vehicle(2,'#75909e'),vehicle(3,'#418d90'),vehicle(4,'#a06b59'),vehicle(5,'#91a5b0'),ServiceFleet.tank(kit)];
+ for(let i=0;i<7;i++){const m=new R.Mesh(),w=[2.4,2.05,2.2,2.55,.6,2.05,3.2][i],d=[4.1,4.9,5.7,8.45,2.1,4.5,6.6][i],h=[1,1.5,2,2.6,1,1.4,2][i];
+  box(m,0,.18,0,w,h*.69,d,C(['#799f91','#d7a337','#75909e','#418d90','#a06b59','#91a5b0','#576c5a'][i]));
+  box(m,0,h*.69,0,w*.83,h*.37,d*.62,palette.dark);proxyCars.push(m.bake())}
+ const t=new R.Mesh();for(let i=0;i<3;i++){let x=i*10;box(t,x,0,0,9.6,2.25,3,C('#a9bec2'));box(t,x,1.2,-1.52,8.6,.64,.04,C('#39718a'));box(t,x,1.2,1.52,8.6,.64,.04,C('#39718a'));box(t,x,.56,0,9.62,.15,3.05,palette.blue,3)}train=t.bake();
  const stations=[[-5.5,1.8,0,0],[6,-16,1,Math.PI],[-7,-30,2,0],[-78,101,0,0],[142,-8,1,Math.PI*.5],[286,85,2,0],[-150,-96,1,0],[63,196,0,0],[80,-145,2,Math.PI/2]];
  stations.forEach(([x,z,kind,yaw])=>parked.push({x,z,yaw,kind,v:0}));const paints=[1,2,3,4,5];
  for(let i=0;i<64;i++){for(let j=0;j<(i===28?4:2);j++){const gx=i%8-4,gz=Math.floor(i/8)-4;people.push({cx:gx*72+36,cz:gz*72+36,t:rand()*203,speed:1+rand()*.60,body:choice(paints),stride:rand()*6,rad:25.5+rand()*2.5,dir:rand()>.45?1:-1})}}
@@ -123,9 +145,10 @@ const CityModel=(()=>{
  for(let i=0;i<6;i++)traffic.push({kind:i%2?3:4,long:true,cx:-108,cz:-288+i*72,radius:248.5,t:i*43,v:i%2?8:12,dir:1});
  for(let i=0;i<traffic.length;i++)traffic[i].trafficId=i;
  for(let i=0;i<people.length;i++)people[i].id=i;
- for(let i=traffic.length-1;i>=0;i--){const a=traffic[i];if(a.cx< -288&&a.cz< -288)traffic.splice(i,1)}
- for(let i=people.length-1;i>=0;i--){const a=people[i];if(a.cx< -288&&a.cz< -288)people.splice(i,1)}
+ for(let i=traffic.length-1;i>=0;i--){const a=traffic[i];if((a.cx< -288&&a.cz< -288)||(a.cx>72&&a.cz>288))traffic.splice(i,1)}
+ for(let i=people.length-1;i>=0;i--){const a=people[i];if((a.cx< -288&&a.cz< -288)||(a.cx>72&&a.cz>288))people.splice(i,1)}
  for(let i=0;i<6;i++)people.push({cx:-365,cz:-323,t:i*8,rad:7,dir:i%2?-1:1,speed:.53,body:1+i%5,stride:i,id:500+i});
+ for(let i=0;i<4;i++)people.push({cx:163,cz:331,rad:6,dir:i%2?1:-1,t:5+i*11,speed:.63,body:i%2?3:5,stride:i,id:600+i});
  StreetPhysics.seed({parked,traffic,route});R.heightfield(obstacles);ready=true}
  // Constant-speed rounded rectangles keep traffic and walkers inside their respective lanes.
  function route(a){if(a.long){const length=2*a.radius,width=72,per=2*(length+width),t=(a.t%per+per)%per,x0=a.cx-a.radius,z0=a.cz+3.5;
@@ -144,19 +167,32 @@ const CityModel=(()=>{
  let shoulder=pos(.234*side,1.383,0);limb(a.arm,shoulder,sh);limb(a.fore,pos(.234*side,1.383-.29*Math.cos(sh),.29*Math.sin(sh)),el);limb(a.hand,pos(.234*side,1.383-.29*Math.cos(sh)-.265*Math.cos(el),.29*Math.sin(sh)+.265*Math.sin(el)),el)}}
  function free(x,z,r=.36){if(x< -502+r||x>302-r||z< -430+r||z>430-r)return false;return !obstacles.some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
  function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return obstacles.some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
- function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?17:car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
- for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?6:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
- eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8:0),focus[2]+cy*2.8];
+ function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
+ const high=air?Math.min(1,air.y/75):0;const steep=air?(state.viewBlend||0):0;
+ for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
+ eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8+high*4+steep*4:0),focus[2]+cy*2.8];
  if(state.weapon&&!car){eye[0]+=cy*.65;eye[2]-=sy*.65;eye[1]=p.lift+1.95+state.pitch*.65;target=[p.x+sy*24,p.lift+1.35+state.pitch*.3,p.z+cy*24]}
- R.begin(eye,target,car?.96:1.04,state.time,state.scale);const cam=R.camera,visible=(x,z,r)=>{let dx=x-cam.eye[0],dz=z-cam.eye[2],front=dx*cam.fwd[0]+dz*cam.fwd[2],side=Math.abs(dx*cam.rgt[0]+dz*cam.rgt[2]);return front> -r&&front<(R.accelerated?(air?570:350):air?195:115)+r&&side<Math.max(0,front)*cam.w/(cam.h*cam.lens)+r*1.6};
- for(const c of chunks)if(visible(c.x,c.z,c.r))R.draw(c.mesh);
- for(const a of Aviation.fleet)if(visible(a.x,a.z,9)){
+ R.begin(eye,target,car?.96:1.04,state.time,state.scale);const cam=R.camera,limit=air?(R.accelerated?1100:570):(R.accelerated?350:115);
+ const visible=(x,z,r,y=0)=>{const dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2];
+  const depth=dx*cam.fwd[0]+dy*cam.fwd[1]+dz*cam.fwd[2],side=Math.abs(dx*cam.rgt[0]+dz*cam.rgt[2]),vertical=Math.abs(dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2]);
+  return depth+r>0&&depth-r<limit&&side<Math.max(0,depth)*cam.w/(cam.h*cam.lens)+r*1.7&&vertical<Math.max(0,depth)/cam.lens+r*1.6};
+
+ if(air)R.draw(coastMesh);
+ for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
+  const far=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78)>(R.accelerated?155:90);
+  R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
+ const radar=GarrisonArt.radarPose;if(visible(radar.x,radar.z,10,radar.y))object(radarMesh,radar.x,radar.y,radar.z,state.time*.55);
+
+ for(const a of Aviation.fleet)if(visible(a.x,a.z,13,a.y+2)){
   const v=aircraftMeshes[a.kind],cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),cb=Math.cos(a.bank),sb=Math.sin(a.bank),cp=Math.cos(a.pitch),sp=Math.sin(a.pitch);
   const right=[cs*cb-sn*sp*sb,cp*sb,-sn*cb-cs*sp*sb],up=[-cs*sb-sn*sp*cb,cp*cb,sn*sb-cs*sp*cb],front=[sn*cp,sp,cs*cp],org=[a.x,a.y+.08,a.z];
-  R.draw(v.body,org,right,up,front);if(v.rotor){const c=Math.cos(a.spin),s=Math.sin(a.spin);R.draw(v.rotor,org,right.map((n,i)=>n*c+front[i]*s),up,front.map((n,i)=>n*c-right[i]*s))}
+  R.draw(v.body,org,right,up,front);
+  for(const [i,hub] of (v.rotors||[]).entries()){
+   const phase=a.spin*(i?-1:1),cs=Math.cos(phase),sn=Math.sin(phase),anchor=org.map((n,j)=>n+hub.x*right[j]+hub.y*up[j]+hub.z*front[j]);R.draw(hub.mesh,anchor,right.map((n,j)=>n*cs+front[j]*sn),up,front.map((n,j)=>n*cs-right[j]*sn))}
+  if(v.rotor){const c=Math.cos(a.spin),s=Math.sin(a.spin);R.draw(v.rotor,org,right.map((n,i)=>n*c+front[i]*s),up,front.map((n,i)=>n*c-right[i]*s))}
  }
  for(const c of parked)if(visible(c.x,c.z,5))drawVehicle(c);for(const a of traffic){const t=route(a);if(visible(t.x,t.z,5))drawVehicle({...t,kind:a.kind})}
- let walked=0;for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,a.stun>0?-.64:0,t.z,t.yaw,a.body,a.stride,a.stun>0?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
+ let walked=0;if(!air||air.y<48)for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,a.stun>0?-.64:0,t.z,t.yaw,a.body,a.stride,a.stun>0?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
  for(const u of state.units||[])if(visible(u.x,u.z,6))drawVehicle(u);
  object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);person(p.x,p.lift,p.z,p.yaw,0,p.stride,p.anim,Math.min(1,p.lift*2))}
  if(car&&car.kind===4)person(p.x,.14,p.z,p.yaw,0,0,0,.95);
@@ -166,6 +202,6 @@ const CityModel=(()=>{
  const carsNear=air?[]:car?[car]:parked.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<14);for(let c of carsNear){let y=c.kind===0?.72:.65,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw);for(let k of [-1,1]){let len=c.kind===0?2.05:types[c.kind].scale*(c.kind===1?2.53:2.86);R.halo([c.x+cs*k*.69-sn*len,y,c.z-sn*k*.69-cs*len],.38,'255,44,63',.6,.55)}}
  if(!R.accelerated){const overlay=document.querySelector('#effects'),g=overlay.getContext('2d');for(const s of signs){if(Math.hypot(s.x-p.x,s.z-p.z)>32)continue;const dx=cam.eye[0]-s.x,dz=cam.eye[2]-s.z;if(dx*(-Math.sin(s.side))+dz*(-Math.cos(s.side))<0)continue;const v=R.project([s.x,s.y,s.z]);if(!v||v[2]*s.h<7)continue;const size=Math.min(55,v[2]*s.h*.45);g.font='bold '+size+'px Arial';g.fillStyle='#ffefe1';g.textAlign='center';g.fillText(CityMaterials.signs[s.id][0],v[0],v[1]+size*.3,Math.min(v[2]*s.w,320))}}
  }
- function drawVehicle(c){let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(vehicles[c.kind],c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))person(c.x,.14,c.z,c.yaw,4,0,0,.95)}
+ function drawVehicle(c){const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind],c.x,0,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(vehicles[c.kind],c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))person(c.x,.14,c.z,c.yaw,4,0,0,.95)}
  return {build,render,update,free,sight,route,parked,people,traffic,obstacles,types}
 })();

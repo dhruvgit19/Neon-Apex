@@ -15,7 +15,7 @@ const AirportArt=(()=>{
  }
  function build({R,C,box,q,solid,ringMesh,tree,light}){
  const chunks=[],concrete=C('#a8b3b1'),shell=C('#b7c5c6'),ink=C('#182a3a'),glass=C('#385b6c'),teal=C('#34cbb8'),gold=C('#ffca6e'),white=C('#eef4dc'),steel=C('#667d84');
- function bake(m,x,z,r,h){chunks.push({x,z,r,h,mesh:m.bake()})}
+ function bake(m,x,z,r,h){chunks.push({x,z,r,h,mesh:m.bake(true)})}
  // Keep individual pavement patches small enough for the software renderer.
  for(let i=0;i<3;i++)for(let j=0;j<2;j++){
   const m=new R.Mesh(),bx=-504+i*72,bz=-432+j*72;

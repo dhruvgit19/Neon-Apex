@@ -8,9 +8,22 @@ const Renderer=(()=>{
   tri(a,b,c,col,uv=[[0,1],[1,1],[1,0]]){if(!gl){this.faces.push({points:[a,b,c],col,mat:this.mat});return}let i=0;for(let p of [a,b,c])this.v.push(...p,...col,this.mat,...uv[i++])}
   quad(a,b,c,d,col){if(!gl){this.faces.push({points:[a,b,c,d],col,mat:this.mat});return}this.tri(a,b,c,col);this.tri(a,c,d,col,[[0,1],[1,0],[0,0]])}
   box(x,y,z,w,h,l,col){const p=(a,b,c)=>[x+a*w/2,y+b*h,z+c*l/2];
-   this.quad(p(-1,1,-1),p(1,1,-1),p(1,1,1),p(-1,1,1),col);
+   const sideMaterial=this.mat;if(sideMaterial===1||sideMaterial===2||sideMaterial===6)this.mat=0;
+   this.quad(p(-1,1,-1),p(1,1,-1),p(1,1,1),p(-1,1,1),col);this.mat=sideMaterial;
    for(let s of [-1,1]){this.quad(p(-1,0,s),p(1,0,s),p(1,1,s),p(-1,1,s),mul(col,s>0?.86:.73));this.quad(p(s,0,-1),p(s,0,1),p(s,1,1),p(s,1,-1),mul(col,s>0?.59:.70))}}
-  bake(){this.v=new Float32Array(this.v);this.count=this.v.length/9;if(gl){this.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.bufferData(gl.ARRAY_BUFFER,this.v,gl.STATIC_DRAW);this.v=null}return this}
+  bake(simplify=false){
+   if(simplify){
+    const distant=new Mesh();
+    // Keep large roof, terrain and facade faces at distance. Use the source mesh's exact positions.
+    const large=(ax,ay,az,bx,by,bz,cx,cy,cz)=>{
+     const u=bx-ax,v=by-ay,w=bz-az,x=cx-ax,y=cy-ay,z=cz-az;
+     return (v*z-w*y)**2+(w*x-u*z)**2+(u*y-v*x)**2>48;
+    };
+    if(gl){const a=this.v;for(let i=0;i<a.length;i+=27){if(large(a[i],a[i+1],a[i+2],a[i+9],a[i+10],a[i+11],a[i+18],a[i+19],a[i+20]))for(let j=i;j<i+27;j++)distant.v.push(a[j])}}
+    else distant.faces=this.faces.filter(f=>large(...f.points[0],...f.points[1],...f.points[2]));
+    this.distant=distant.bake();
+   }
+   this.v=new Float32Array(this.v);this.count=this.v.length/9;if(gl){this.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);gl.bufferData(gl.ARRAY_BUFFER,this.v,gl.STATIC_DRAW);this.v=null}return this}
  }
  function car(paint){const m=new Mesh(),base=hex(paint[1]),stripe=hex(paint[2]),dark=hex('#1d2931'),metal=hex('#74858a'),glass=hex('#385d70'),light=hex('#ff333e'),ion=hex('#52daff');
  function hull(rows,colors){const ring=([z,w,b,t])=>[[-w,b,z],[-w*.82,t,z],[w*.82,t,z],[w,b,z]];let r=ring(rows[0]);m.quad(...r,dark);for(let i=1;i<rows.length;i++){const q=ring(rows[i]);for(let k=0;k<3;k++)m.quad(r[k],r[k+1],q[k+1],q[k],colors[k]);r=q}m.quad(...r,dark)}
@@ -34,7 +47,7 @@ const Renderer=(()=>{
  for(const face of m.faces){let cameraPoints=[],front=0;
   for(const v of face.points){const x=org[0]+ax[0]*v[0]+ay[0]*v[1]+az[0]*v[2]-eye[0],y=org[1]+ax[1]*v[0]+ay[1]*v[1]+az[1]*v[2]-eye[1],z=org[2]+ax[2]*v[0]+ay[2]*v[1]+az[2]*v[2]-eye[2];let depth=x*fwd[0]+y*fwd[1]+z*fwd[2];cameraPoints.push([x*rgt[0]+y*rgt[1]+z*rgt[2],x*up[0]+y*up[1]+z*up[2],depth]);if(depth>=.18)front++}
   if(!front)continue;if(front<cameraPoints.length){const clipped=[];let prev=cameraPoints[cameraPoints.length-1];for(let next of cameraPoints){if((prev[2]>=.18)!==(next[2]>=.18)){let t=(.18-prev[2])/(next[2]-prev[2]);clipped.push([prev[0]+t*(next[0]-prev[0]),prev[1]+t*(next[1]-prev[1]),.18])}if(next[2]>=.18)clipped.push(next);prev=next}cameraPoints=clipped}
-  let pts=[],depth=0;for(let v of cameraPoints){pts.push(w/2+scale*v[0]/v[2],h/2-scale*v[1]/v[2]);depth+=v[2]}depth/=cameraPoints.length;let bucket=Math.round(depth/18);if(face.bucket!==bucket){let f=Math.exp(-Math.max(bucket,0)*.068);face.css='rgb('+face.col.map((c,k)=>Math.min(255,Math.round(255*(c*f+fog[k]*(1-f))))).join(',')+')';face.bucket=bucket}queue.push([depth,pts,face.css])}}
+  let pts=[],depth=0;for(let v of cameraPoints){pts.push(w/2+scale*v[0]/v[2],h/2-scale*v[1]/v[2]);depth+=v[2]}depth/=cameraPoints.length;let bucket=Math.round(depth/18);if(face.bucket!==bucket){let f=Math.exp(-Math.max(bucket,0)*.023);face.css='rgb('+face.col.map((c,k)=>Math.min(255,Math.round(255*(c*f+fog[k]*(1-f))))).join(',')+')';face.bucket=bucket}queue.push([depth,pts,face.css])}}
  function heightfield(obstacles){if(!gl)return;const size=256,bytes=new Uint8Array(size*size),sample=v=>Math.max(0,Math.min(size-1,Math.floor((v+512)*size/1024)));
   for(let o of obstacles){const h=Math.round(Math.min(160,o.h)*255/160);for(let z=sample(o.z-o.d);z<=sample(o.z+o.d);z++)for(let x=sample(o.x-o.w);x<=sample(o.x+o.w);x++){let i=z*size+x;bytes[i]=Math.max(bytes[i],h)}}
   gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,size,size,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);gl.activeTexture(gl.TEXTURE0)}
