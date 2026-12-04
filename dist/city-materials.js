@@ -11,7 +11,7 @@ const CityMaterials=(()=>{
  const vertex=`attribute vec3 p,c;attribute float surface;attribute vec2 uv;uniform vec3 org,ax,ay,az,eye,rgt,up,fwd;uniform vec2 lens;varying vec3 col,wp;varying vec2 st;varying float depth,mat;
  void main(){wp=org+ax*p.x+ay*p.y+az*p.z;vec3 v=wp-eye;float z=dot(v,fwd);gl_Position=vec4(dot(v,rgt)*lens.x,dot(v,up)*lens.y,z*1.00044-.12,z);col=c;depth=z;mat=surface;st=uv;}`;
  const fragment=`precision highp float;varying vec3 col,wp;varying vec2 st;varying float depth,mat;uniform sampler2D posters,heights;uniform float city,tick;
- float cover(vec3 p,float stepLen){vec2 lookup=(p.xz+vec2(-.64,.77)*stepLen+vec2(320.))/640.;float height=texture2D(heights,clamp(lookup,0.,1.)).r*160.;return smoothstep(-1.8,1.4,height-p.y-stepLen*.51);}
+ float cover(vec3 p,float stepLen){vec2 lookup=(p.xz+vec2(-.64,.77)*stepLen+vec2(512.))/1024.;float height=texture2D(heights,clamp(lookup,0.,1.)).r*160.;return smoothstep(-1.8,1.4,height-p.y-stepLen*.51);}
  float hash(vec2 p){return fract(sin(dot(p,vec2(21.731,75.349)))*4375.645);}
  void main(){if(city<.5){float f=1.-exp(-max(depth,0.)*.004);gl_FragColor=vec4(mix(col,vec3(.071,.133,.174),min(.96,f)),1.);return;}
  vec3 c=col;float farFade=1.-smoothstep(120.,320.,depth);float yy=wp.y;

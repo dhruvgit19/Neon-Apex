@@ -38,7 +38,7 @@ function createBureau(state, notify, onBooked) {
   const level=stars();if(!level)return;
   spawnClock-=dt;if(units.length<level+1&&spawnClock<=0){spawn();spawnClock=1.8}
   sightClock-=dt;
-  if(sightClock<=0){sightClock=.18;seen=false;for(const u of units){u.sees=distance(u,player)<32+level*6&&clearSight(u,player);if(u.sees){seen=true;lastKnown.x=player.x;lastKnown.z=player.z;u.lastX=player.x;u.lastZ=player.z}}}
+  if(sightClock<=0){sightClock=.18;seen=false;for(const u of units){u.sees=player.lift<12&&distance(u,player)<32+level*6&&clearSight(u,player);if(u.sees){seen=true;lastKnown.x=player.x;lastKnown.z=player.z;u.lastX=player.x;u.lastZ=player.z}}}
   unseen=seen?0:unseen+dt;
   let close=false;
   for(const u of units){
@@ -49,11 +49,11 @@ function createBureau(state, notify, onBooked) {
    const dx=u.tx-u.x,dz=u.tz-u.z,len=Math.hypot(dx,dz);if(len>.4){
     const speed=(direct&&!state.driven?3.4+level*.42:9+level*1.7),step=Math.min(speed*dt,len);
     const nx=u.x+dx/len*step,nz=u.z+dz/len*step;
-    if(model.free(nx,nz,.92)){u.x=nx;u.z=nz}
-    else {if(model.free(nx,u.z,.92))u.x=nx;else if(model.free(u.x,nz,.92))u.z=nz;u.tx=road(u.x,-432,288);u.tz=road(u.z,-360,360)}
-    u.yaw=Math.atan2(dx,dz);
+    const yaw=Math.atan2(dx,dz);if(StreetPhysics.bodyFree(model,u,{x:nx,z:nz,yaw})){u.x=nx;u.z=nz}
+    else {if(StreetPhysics.bodyFree(model,u,{x:nx,z:u.z,yaw}))u.x=nx;else if(StreetPhysics.bodyFree(model,u,{x:u.x,z:nz,yaw}))u.z=nz;u.tx=road(u.x,-432,288);u.tz=road(u.z,-360,360)}
+    if(StreetPhysics.bodyFree(model,u,{x:u.x,z:u.z,yaw}))u.yaw=yaw;StreetPhysics.put(u,u,u.kind);
    }
-   if(d<4&&u.sees)close=true;
+   if(d<(state.driven?6:4)&&u.sees)close=true;
   }
   capture=clamp(capture+dt*(close?1:-1.8),0,4.1);
   if(capture>=4){reset();onBooked();return}

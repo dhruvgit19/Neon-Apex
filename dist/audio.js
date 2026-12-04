@@ -20,6 +20,9 @@
   let pass, siren, lastPass = 0, passTime = -1, nextHorn = 0;
   const settings = {music: .67, effects: .8, muted: false};
   const lastEffect = {};
+  const aircraft = {kind:null, power:0, speed:0};
+  let turbine, rotor, bladeRate, bladeDepth, jetWash, rotorWind, bladeWindDepth;
+  let musicStep = 0;
   function target(param, value, time, smooth = .05) {
     param.cancelScheduledValues(time);
     param.setTargetAtTime(value, time, smooth);
@@ -113,6 +116,20 @@
     sweep.type = 'sine'; sweep.frequency.value = .64;
     sweep.connect(depth).connect(siren.osc.frequency); sweep.start();
     siren.sweep = sweep; siren.depth = depth;
+    // The rotor amplitude-modulates both the blade fundamental and the wash.
+    turbine = spatialVoice();
+    turbine.osc.type = 'sine';
+    rotor = spatialVoice();
+    rotor.osc.type = 'triangle';
+    const blades = gain(.50);
+    rotor.osc.disconnect(); rotor.osc.connect(blades).connect(rotor.shape);
+    bladeRate = ctx.createOscillator(); bladeRate.type = 'sine';
+    bladeDepth = gain(.40); bladeRate.connect(bladeDepth).connect(blades.gain); bladeRate.start();
+    jetWash = noiseBed('bandpass', 870, effects);
+    rotorWind = noiseBed('lowpass', 540, effects);
+    const buffeting = gain(.53);
+    rotorWind.shape.disconnect(); rotorWind.shape.connect(buffeting).connect(rotorWind.level);
+    bladeWindDepth = gain(.42); bladeRate.connect(bladeWindDepth).connect(buffeting.gain);
     ctx.onstatechange = () => { if (ctx.state === 'running') next = ctx.currentTime + .03; };
     applyMix(); resetScore();
   }
@@ -146,7 +163,7 @@
       setTimeout(() => old.disconnect(), 400);
     }
     score = gain(0, music); target(score.gain, 1, now, .12);
-    step = 0; next = now + .035; updateMotion();
+    step = musicStep; next = now + .035; updateMotion();
   }
   function scene(name) {
     if (name==='race') name='city'; // Legacy callers use the city score.
@@ -155,12 +172,32 @@
       Object.assign(nearby, emptyStreet);
       lastPass=0; passTime=-1;
     }
+    if (current==='city') musicStep=step;
+    if (name==='menu') musicStep=0;
+    aircraft.kind=null;
     current = name; speed = drift = thrust = 0; driving = false; resetScore();
   }
   function updateMotion() {
     if (!motor) return;
     const t = ctx.currentTime, active = current === 'city';
-    const rolling = active && driving, profile = vehicles[nearby.kind];
+    const flying = active && aircraft.kind;
+    if (flying || updateMotion.hadAircraft) {
+      const isJet = flying==='jet', isHeli = flying==='heli';
+      const power = aircraft.power, velocity = aircraft.speed;
+      target(turbine.osc.frequency,(isJet?265:138)+power*(isJet?550:235),t,.5);
+      target(turbine.level.gain,isJet?.012+.022*power:isHeli?.010+.013*power:0,t,.30);
+      target(turbine.shape.frequency,1450+power*1050,t,.45);
+      target(jetWash.shape.frequency,420+power*1000+velocity*840,t,.32);
+      target(jetWash.level.gain,isJet?.085+.24*power+.07*velocity:0,t,.34);
+      target(rotor.osc.frequency,48+22*power,t,.32);
+      target(rotor.shape.frequency,160+85*power,t,.32);
+      target(rotor.level.gain,isHeli?.08+.115*power:0,t,.22);
+      target(bladeRate.frequency,11+7.5*power,t,.33);
+      target(rotorWind.level.gain,isHeli?.08+.15*power:0,t,.24);
+      target(rotorWind.shape.frequency,430+power*360+velocity*180,t,.35);
+    }
+    updateMotion.hadAircraft=!!flying;
+    const rolling = active && driving && !flying, profile = vehicles[nearby.kind];
     // A small pitch drop on gear changes keeps steady acceleration expressive.
     const gears = nearby.kind===4 ? 5 : 4;
     const rpm = profile.idle + profile.span*(speed*.70+(speed*gears%1)*.30) + thrust*13;
@@ -183,29 +220,20 @@
     speed = clamp(v); drift = clamp(slide); thrust = clamp(boost); driving = !!vehicle;
     if (ctx && ctx.currentTime - lastMotion >= .032) { lastMotion = ctx.currentTime; updateMotion(); }
   }
+  function flight(kind, power=0, airspeed=0) {
+    const mode=kind==='jet'||kind==='heli'?kind:null;
+    const changed=mode!==aircraft.kind;
+    aircraft.kind=mode; aircraft.power=clamp(power); aircraft.speed=clamp(airspeed);
+    if (ctx && (changed || ctx.currentTime-lastMotion>=.032)) {
+      lastMotion=ctx.currentTime; updateMotion();
+    }
+  }
   function kick(t, punch) {
     note(score,t,128,.26,punch,{wave:'sine',to:43,slide:.36,attack:.002});
     noiseHit(score,t,.024,punch*.28,2200,{type:'bandpass'});
   }
-  function clap(t, level) {
-    noiseHit(score,t,.14,level,1450,{type:'bandpass',end:2300});
-    noiseHit(score,t+.017,.09,level*.72,2700,{type:'bandpass',pan:.11});
-    note(score,t,185,.083,level*.43,{wave:'triangle',to:116});
-  }
   function hat(t, duration, amp, stereo) {
     noiseHit(score,t,duration,amp,6500,{pan:stereo});
-  }
-  function chord(t, tones, duration, level, cutoff) {
-    tones.forEach((n,i) => note(score,t+.005*i,hz(n),duration,level,{
-      wave: i%2 ? 'sawtooth':'triangle',cutoff,endCutoff:cutoff*.67,
-      detune:i%2 ? -5:5,attack:.15,hold:.72,pan:(i-1.5)*.31
-    }));
-  }
-  function lead(t, n, duration, level, cutoff, echo) {
-    if (n === null) return;
-    note(score,t,hz(n),duration,level,{wave:'sawtooth',cutoff,endCutoff:620,q:1.45,hold:.25});
-    note(score,t+.007,hz(n),duration*.91,level*.60,{wave:'triangle',detune:5,pan:-.16});
-    note(score,t+echo,hz(n),duration*.78,level*.23,{wave:'triangle',pan:.52});
   }
   function street(values={}) {
     for (const k of ['kind','trafficKind']) if (values[k]!==undefined)
@@ -257,41 +285,77 @@
         wave:'sawtooth',cutoff:590+heat*190,endCutoff:240,pan:(beat<8?-.26:.26)});
     }
   }
-  const cityRoots = [42,38,45,40,42,38,47,37];
-  const cityChords = [[57,61,64,68],[54,57,61,64],[57,61,64,71],[56,59,62,66],
-                      [57,61,64,68],[54,57,61,66],[59,62,66,69],[56,61,65,71]];
-  const cityLeads = [[73,76,71],[69,73,76],[76,80,78],[74,71,68],[73,80,83],[78,76,73],[78,81,76],[77,73,68]];
-  function cityBeat(t, beat, bar, tick) {
-    const j=bar%8, tones=cityChords[j], root=cityRoots[j];
+  // Two connected sixteen-bar sections. Each harmony lasts two bars, giving
+  // the electric piano and bass room to leave a little silence between lines.
+  const harmony = [
+    [38,53,57,60,64],[43,53,57,59,64],[36,52,55,59,62],[41,52,55,57,64],
+    [35,53,57,62,65],[40,50,56,60,65],[33,52,55,59,62],[45,49,55,58,64],
+    [38,53,57,60,64],[34,53,57,60,62],[39,51,55,58,65],[44,54,58,60,65],
+    [37,53,56,60,63],[42,52,56,58,63],[35,50,54,57,61],[40,50,56,59,65]
+  ];
+  function piano(t,notes,tick,level,length) {
+    notes.forEach((m,i)=>{
+      const n=hz(m), offset=t+i*.014, stereo=(i-1.45)*.27;
+      note(score,offset,n,tick*length,level,{wave:'sine',attack:.013,hold:.09,pan:stereo});
+      note(score,offset,n*2.005,tick*length*.49,level*.22,{wave:'sine',attack:.006,pan:stereo});
+      note(score,offset+.137,n,tick*length*.76,level*.12,{wave:'triangle',cutoff:850,pan:-stereo});
+    });
+  }
+  function bass(t,p,duration,amp) {
+    note(score,t,hz(p),duration,amp,{wave:'triangle',cutoff:480,endCutoff:140,attack:.017,hold:.19});
+    note(score,t,hz(p)*2,duration*.34,amp*.15,{wave:'sine',pan:.06});
+  }
+  const phrases = [
+    [[2,3,4],[9,2,3]], [], [[6,1,5],[13,2,2]], [[3,0,6]], [],
+    [[7,2,3],[12,1,3]], [[2,3,7]], []
+  ];
+  function cityBeat(t,beat,bar,tick) {
+    const part=bar%32, j=Math.floor(part/2), [root,...tones]=harmony[j];
+    const cycle=Math.floor(bar/32), even=part%2===0;
+    const warmup=bar<2, stripped=part>=16 && part<20;
     pursuitBeat(t,beat,root,tick);
-    if (beat===0 || beat===10 || (bar%2&&beat===7)) kick(t,.32);
-    if (beat===4 || beat===12) clap(t+.012,.17);
-    if (beat%2===0) hat(t,beat===14?.090:.040,beat%4?.087:.048,(beat%4?.35:-.18));
-    if (beat===0||beat===6||beat===11) {
-      note(score,t+.014,hz(root+(beat===11?7:0)),tick*(beat===0?4.5:2.45),.18,{wave:'triangle',cutoff:660,endCutoff:300});
-      note(score,t+.016,hz(root),tick*2.5,.075,{wave:'sine'});
+    if (even&&beat===0) piano(t,tones,tick,.049,12);
+    else if (!even && beat===(j%3===1?7:3) && (j+cycle)%4!==3)
+      piano(t,tones.slice(1),tick,.038,8);
+    if (even && beat===8 && (part===8||part===24))
+      tones.slice(1).forEach((n,i)=>note(score,t,hz(n-12),tick*21,.032,
+        {wave:'triangle',cutoff:680,attack:.8,hold:.63,pan:i*.5-.5}));
+    if (warmup && bar===0) return;
+    if (beat===0) bass(t,root,tick*(even?7:5),.13);
+    if (!stripped && beat===(even?10:9)) bass(t+.014,root+(even?7:12),tick*3,.093);
+    if (part%4===3 && beat===14) bass(t,harmony[(j+1)%16][0]-1,tick*1.6,.067);
+    if (!stripped && (!warmup || nearby.heat)) {
+      if (beat===0 || (beat===10 && part%4===2)) kick(t,.145);
+      if (beat===4||beat===12) {
+        noiseHit(score,t+.019,beat===12?.19:.115,.064,1650,
+          {type:'bandpass',q:.55,end:880,attack:.012,pan:-.24});
+        note(score,t+.015,196,.060,.031,{wave:'sine',to:130,pan:-.2});
+      }
+      if (beat===2 || beat===10 || (beat===14&&part%3===0))
+        noiseHit(score,t+.020,.080,.029,4100,{type:'bandpass',q:.49,pan:.39,attack:.006});
     }
-    if (!beat) chord(t,tones,tick*15.3,.056,1040+(j%4)*130);
-    const k=[2,7,13].indexOf(beat);
-    if (k!==-1) {
-      const n=cityLeads[j][k];lead(t,n,tick*(k===0?3.3:1.9),.068,1510,tick*3);
-      if (bar%16>=8 && k===1) note(score,t+tick,hz(n+7),tick*2.2,.033,{wave:'sine',pan:.46});
-    }
-    if (j%4===1 && beat===8 && !driving) {
-      noiseHit(effects,t,1.5,.032,540,{type:'bandpass',end:150,attack:.4,hold:.39,pan:j===1?-.55:.55});
+    // A soft fingerpicked line answers the Rhodes across phrases. The second
+    // pass shifts its register and rests so it does not insist on a single hook.
+    if (even || stripped || nearby.heat>=4) return;
+    const pattern=phrases[(j+cycle*3)%phrases.length];
+    for (const [when,degree,length] of pattern) if (beat===when) {
+      const f=hz(tones[degree]+(j%4===0?12:0)), hold=tick*length;
+      note(score,t,f,hold,.067,{wave:'triangle',cutoff:1120,endCutoff:460,attack:.014,pan:.23});
+      note(score,t+.011,f*2,hold*.29,.010,{wave:'sine',pan:.20});
+      note(score,t+tick*2.7,f,hold*.83,.014,{wave:'sine',pan:-.45});
     }
   }
   function schedule() {
     if (!ctx || ctx.state!=='running' || current==='pause' || current==='menu' || document.hidden) return;
-    const now=ctx.currentTime, tick=60/(98+nearby.heat*4)/4;
+    const now=ctx.currentTime, tick=60/(82+nearby.heat*3)/4;
     if (next<now-.08) next=now+.015;
     while (next<now+.12) {
       const beat=step%16, bar=Math.floor(step/16);
       const leadTime=next+((current==='city'&&beat%2)?tick*.095:0);
-      if (!settings.muted && (settings.music>0 || (current==='city'&&settings.effects>0))) {
+      if (!settings.muted && settings.music>0) {
         cityBeat(leadTime,beat,bar,tick);
       }
-      step=(step+1)%256;next+=tick;
+      step=(step+1)%1536;next+=tick;
     }
   }
   function effect(name, amount=1) {
@@ -350,5 +414,6 @@
   // alert, evaded, greet, theft, discovery, finish, boost, drift, impact,
   // pad, count, go, click. Call street() during simulation with listener-relative
   // pan (-1 left, +1 right) and proximity (0 far, 1 near).
-  window.NeonAudio={unlock,scene,mix,effect,motion,street};
+  // flight(kind, power, airspeed): jet or heli, unit-normalized values. Pass null when leaving.
+  window.NeonAudio={unlock,scene,mix,effect,motion,street,flight};
 })();
