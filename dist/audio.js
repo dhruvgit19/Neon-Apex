@@ -5,6 +5,19 @@
   const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
   let ctx, master, music, effects, noise, score, timer, motor, air, skid, streets;
   let current = 'menu', step = 0, next = 0, speed = 0, drift = 0, thrust = 0, driving = false;
+  // Vehicle profiles in the same order as the world fleet: coupe, cab, cargo,
+  // bus, bike and interceptor. Each has an idle, redline and resonant exhaust.
+  const vehicles = [
+    {idle:55, span:119, wave:'triangle', cutoff:740, horn:[349,440]},
+    {idle:39, span:93, wave:'sawtooth', cutoff:500, horn:[330,415]},
+    {idle:27, span:63, wave:'square', cutoff:275, horn:[185,247]},
+    {idle:22, span:54, wave:'sawtooth', cutoff:245, horn:[155,196]},
+    {idle:83, span:173, wave:'sawtooth', cutoff:940, horn:[540]},
+    {idle:53, span:108, wave:'sawtooth', cutoff:650, horn:[277,349]}
+  ];
+  const emptyStreet = {kind:0, traffic:0, passPan:0, trafficKind:0, siren:0, sirenPan:0, heat:0};
+  const nearby = {...emptyStreet};
+  let pass, siren, lastPass = 0, passTime = -1, nextHorn = 0;
   const settings = {music: .67, effects: .8, muted: false};
   const lastEffect = {};
   function target(param, value, time, smooth = .05) {
@@ -65,6 +78,17 @@
     src.connect(shape); shape.connect(level); src.start();
     return {src, shape, level};
   }
+  function spatialVoice() {
+    const level = gain(0);
+    const position = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (position) level.connect(position).connect(effects);
+    else level.connect(effects);
+    const shape = filter('lowpass', 720);
+    shape.connect(level);
+    const osc = ctx.createOscillator();
+    osc.connect(shape); osc.start();
+    return {osc, shape, level, position};
+  }
   function build() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
@@ -83,6 +107,12 @@
     o.start(); sub.start(); motor = {o, sub, cut, level};
     air = noiseBed('bandpass', 1300, effects); skid = noiseBed('bandpass', 2200, effects);
     streets = noiseBed('lowpass', 270, effects);
+    pass = spatialVoice(); pass.osc.type = 'sawtooth';
+    siren = spatialVoice(); siren.osc.type = 'triangle';
+    const sweep = ctx.createOscillator(), depth = gain(193);
+    sweep.type = 'sine'; sweep.frequency.value = .64;
+    sweep.connect(depth).connect(siren.osc.frequency); sweep.start();
+    siren.sweep = sweep; siren.depth = depth;
     ctx.onstatechange = () => { if (ctx.state === 'running') next = ctx.currentTime + .03; };
     applyMix(); resetScore();
   }
@@ -119,21 +149,34 @@
     step = 0; next = now + .035; updateMotion();
   }
   function scene(name) {
-    if (!['race','city','menu','pause'].includes(name) || name === current) return;
+    if (name==='race') name='city'; // Legacy callers use the city score.
+    if (!['city','menu','pause'].includes(name) || name === current) return;
+    if (name!=='city') {
+      Object.assign(nearby, emptyStreet);
+      lastPass=0; passTime=-1;
+    }
     current = name; speed = drift = thrust = 0; driving = false; resetScore();
   }
   function updateMotion() {
     if (!motor) return;
-    const t = ctx.currentTime, active = current === 'city' || current === 'race';
-    const rolling = active && driving, rpm = 36 + 62 * speed + 19 * thrust;
+    const t = ctx.currentTime, active = current === 'city';
+    const rolling = active && driving, profile = vehicles[nearby.kind];
+    // A small pitch drop on gear changes keeps steady acceleration expressive.
+    const gears = nearby.kind===4 ? 5 : 4;
+    const rpm = profile.idle + profile.span*(speed*.70+(speed*gears%1)*.30) + thrust*13;
+    motor.o.type = profile.wave;
     target(motor.o.frequency, rpm, t, .10); target(motor.sub.frequency, rpm * .502, t, .12);
-    target(motor.cut.frequency, 155 + speed * 350 + thrust * 530, t, .09);
-    target(motor.level.gain, rolling ? .035 + .037 * speed + .025 * thrust : 0,t,.09);
+    target(motor.cut.frequency, profile.cutoff*(.42+speed*.82+thrust*.18), t, .09);
+    target(motor.level.gain, rolling ? .044 + .049 * speed + .019 * thrust : 0,t,.09);
     target(air.level.gain, rolling ? .045 * speed ** 2 + thrust * .09 : 0,t,.11);
     target(air.shape.frequency, 680 + 1400 * speed + 1100 * thrust,t,.12);
     target(skid.level.gain, rolling ? drift * .12 : 0,t,.07);
     target(skid.shape.frequency, 1400 + 1450 * speed,t,.12);
-    target(streets.level.gain, current === 'city' ? .055 : 0,t,.25);
+    target(streets.level.gain, active ? .035 + .041*nearby.traffic : 0,t,.25);
+    if (!active) {
+      target(pass.level.gain,0,t,.06);
+      target(siren.level.gain,0,t,.06);
+    }
   }
   let lastMotion = -1;
   function motion(v = 0, slide = 0, boost = 0, vehicle = false) {
@@ -164,31 +207,55 @@
     note(score,t+.007,hz(n),duration*.91,level*.60,{wave:'triangle',detune:5,pan:-.16});
     note(score,t+echo,hz(n),duration*.78,level*.23,{wave:'triangle',pan:.52});
   }
-  const raceRoots = [38,34,41,36,38,34,31,33];
-  const raceChords = [[62,65,69,76],[58,62,65,69],[60,65,69,72],[60,64,67,74],
-                      [62,65,69,72],[58,62,65,72],[58,62,65,67],[57,61,64,70]];
-  const raceLeads = [[74,null,77,76,74,69,72,null],[70,null,74,77,76,null,74,72],
-                     [77,null,81,79,77,76,null,72],[76,79,null,74,72,null,67,72],
-                     [74,77,null,81,84,null,81,79],[77,null,74,70,72,74,null,77],
-                     [79,null,82,81,79,77,74,null],[76,73,null,69,73,null,76,81]];
-  function raceBeat(t, beat, bar, tick) {
-    const j=bar%8, root=raceRoots[j], tones=raceChords[j], lift=(bar%16)>=8;
-    if (beat%4===0 || (j===7&&beat===14)) kick(t,.50);
-    if (beat===4 || beat===12) clap(t,.29);
-    if (beat%2===0) hat(t,beat%4===2?.10:.035,beat%4===2?.14:.077,beat%4===2?.27:-.17);
-    if (lift && beat%4===3) hat(t,.037,.059,-.26);
-    if ([0,3,6,8,10,14].includes(beat)) {
-      const n=root+([6,14].includes(beat)?12:0);
-      note(score,t+.012,hz(n),tick*(beat===8?1.8:1.35),.20,{wave:'sawtooth',cutoff:720+speed*330,endCutoff:130,attack:.008});
-      note(score,t+.012,hz(root),tick*1.6,.095,{wave:'sine'});
+  function street(values={}) {
+    for (const k of ['kind','trafficKind']) if (values[k]!==undefined)
+      nearby[k]=Math.max(0,Math.min(5,Math.round(Number(values[k])||0)));
+    for (const k of ['traffic','siren']) if (values[k]!==undefined) nearby[k]=clamp(values[k]);
+    for (const k of ['passPan','sirenPan']) if (values[k]!==undefined)
+      nearby[k]=Math.max(-1,Math.min(1,Number(values[k])||0));
+    if (values.heat!==undefined) nearby.heat=Math.round(clamp(values.heat/5)*5);
+    if (!ctx || !pass || current!=='city') return;
+    const t=ctx.currentTime, dt=t-passTime;
+    if (dt<.05) return;
+    const approach=passTime<0 ? 0 : (nearby.traffic-lastPass)/Math.max(.05,dt);
+    const doppler=Math.max(.80,Math.min(1.21,1+approach*.31));
+    const trafficProfile=vehicles[nearby.trafficKind];
+    pass.osc.type=trafficProfile.wave;
+    target(pass.osc.frequency,(trafficProfile.idle+trafficProfile.span*.52)*doppler,t,.13);
+    target(pass.shape.frequency,trafficProfile.cutoff*(.3+nearby.traffic*.79),t,.16);
+    target(pass.level.gain,.12*nearby.traffic**1.35,t,.19);
+    if (pass.position) target(pass.position.pan,nearby.passPan*.88,t,.10);
+    const distance=nearby.siren, yelp=nearby.heat>=4 || nearby.heat>=2&&Math.floor(t/5)%3===0;
+    target(siren.osc.frequency,715+distance*95,t,.10);
+    target(siren.sweep.frequency,yelp?2.95:.57,t,.20);
+    target(siren.depth.gain,yelp?162:223,t,.14);
+    target(siren.shape.frequency,780+distance*1800,t,.15);
+    target(siren.level.gain,.108*distance**1.18,t,.15);
+    if (siren.position) target(siren.position.pan,nearby.sirenPan*.90,t,.12);
+    if (nearby.traffic>.54 && t>nextHorn && !settings.muted && settings.effects>0) {
+      nextHorn=t+8+Math.random()*13;
+      horn(nearby.trafficKind,t,.35*nearby.traffic,nearby.passPan);
     }
-    if (!beat) chord(t,tones,tick*14,.044,lift?1800:1120);
-    if (beat%2===0) lead(t,raceLeads[j][beat/2],tick*(beat%4===0?2.35:1.25),lift?.099:.082,1800+thrust*1800,tick*3);
-    if (lift && beat%2) {
-      const n=tones[(beat>>1)%4]+12;
-      note(score,t,hz(n),tick*.79,.034,{wave:'triangle',pan:(beat%4===1?-.35:.35)});
+    lastPass=nearby.traffic; passTime=t;
+  }
+  function horn(kind,t,level,stereo) {
+    const profile=vehicles[kind], heavy=kind===2||kind===3;
+    for (const pitch of profile.horn) note(effects,t,pitch,heavy?.53:.28,level*.15,{
+      wave:heavy?'sawtooth':'square',cutoff:heavy?730:1450,attack:.025,hold:.74,pan:stereo
+    });
+    noiseHit(effects,t,.06,level*.09,930,{type:'bandpass',pan:stereo});
+  }
+  function pursuitBeat(t,beat,root,tick) {
+    const heat=nearby.heat;
+    if (!heat) return;
+    if (beat===8 || (heat>=3&&beat===14)) kick(t,.24+.018*heat);
+    if (beat%4===2 && heat>=2) hat(t,.043,.085,.22);
+    if (heat>=4 && beat%2) hat(t,.030,.05,-.32);
+    if ([1,5,9,13].includes(beat)) {
+      const offset=beat===13?7:beat===5?12:0;
+      note(score,t,hz(root+12+offset),tick*.81,.035+.006*heat,{
+        wave:'sawtooth',cutoff:590+heat*190,endCutoff:240,pan:(beat<8?-.26:.26)});
     }
-    if (j===7 && beat>=13) noiseHit(score,t,tick*.73,.065+(beat-13)*.023,1900+(beat-13)*700,{type:'bandpass'});
   }
   const cityRoots = [42,38,45,40,42,38,47,37];
   const cityChords = [[57,61,64,68],[54,57,61,64],[57,61,64,71],[56,59,62,66],
@@ -196,6 +263,7 @@
   const cityLeads = [[73,76,71],[69,73,76],[76,80,78],[74,71,68],[73,80,83],[78,76,73],[78,81,76],[77,73,68]];
   function cityBeat(t, beat, bar, tick) {
     const j=bar%8, tones=cityChords[j], root=cityRoots[j];
+    pursuitBeat(t,beat,root,tick);
     if (beat===0 || beat===10 || (bar%2&&beat===7)) kick(t,.32);
     if (beat===4 || beat===12) clap(t+.012,.17);
     if (beat%2===0) hat(t,beat===14?.090:.040,beat%4?.087:.048,(beat%4?.35:-.18));
@@ -215,14 +283,13 @@
   }
   function schedule() {
     if (!ctx || ctx.state!=='running' || current==='pause' || current==='menu' || document.hidden) return;
-    const now=ctx.currentTime, tick=60/(current==='race'?136:98)/4;
+    const now=ctx.currentTime, tick=60/(98+nearby.heat*4)/4;
     if (next<now-.08) next=now+.015;
     while (next<now+.12) {
       const beat=step%16, bar=Math.floor(step/16);
       const leadTime=next+((current==='city'&&beat%2)?tick*.095:0);
       if (!settings.muted && (settings.music>0 || (current==='city'&&settings.effects>0))) {
-        if (current==='race') raceBeat(leadTime,beat,bar,tick);
-        else cityBeat(leadTime,beat,bar,tick);
+        cityBeat(leadTime,beat,bar,tick);
       }
       step=(step+1)%256;next+=tick;
     }
@@ -244,7 +311,26 @@
         const ascending=name==='enter';
         n(0,ascending?387:635,.075,.13,{wave:'sine'});n(.07,ascending?635:387,.13,.12,{wave:'triangle'});h(.023,.095,.135,880,{type:'bandpass'});break;
       }
-      case 'horn':for(const f of [311,392])n(0,f,.38,.16,{wave:'sawtooth',cutoff:1300,attack:.024,hold:.72});break;
+      case 'horn': horn(nearby.kind,t,a,0); break;
+      case 'pulse':
+        n(0,1000,.15,.21,{wave:'sawtooth',to:167,cutoff:2900,endCutoff:620});
+        n(.006,198,.12,.16,{wave:'sine',to:69});
+        h(0,.072,.18,2720,{type:'bandpass',end:730});break;
+      case 'stun':
+        for (let i=0;i<3;i++) n(i*.035,1460-i*180,.045,.12,{wave:'square',to:390,cutoff:2100,pan:(i-1)*.19});
+        h(.012,.16,.12,2950,{type:'bandpass',end:760});break;
+      case 'alert':
+        [62,69,67].forEach((m,i)=>n(i*.078,hz(m),.077,.13,{wave:'square',cutoff:1500}));
+        h(.21,.12,.085,2300,{type:'bandpass'});break;
+      case 'evaded':
+        [73,69,66,61].forEach((m,i)=>n(i*.106,hz(m),.24,.14,{wave:'sine',pan:i*.12-.2}));break;
+      case 'greet':
+        n(0,234,.083,.10,{wave:'triangle',to:306,cutoff:1300});
+        n(.10,277,.13,.12,{wave:'triangle',to:216,cutoff:1050});break;
+      case 'theft':
+        h(0,.065,.21,1300,{type:'bandpass'});
+        n(.035,286,.11,.16,{wave:'square',cutoff:860,to:215});
+        n(.18,407,.096,.10,{wave:'triangle'});break;
       case 'discovery': case 'finish':
         (name==='finish'?[62,69,74,77,81]:[66,73,78,81]).forEach((p,i)=>{n(i*.087,hz(p),.31,.17,{wave:'triangle',pan:(i-1.5)*.14});n(i*.087+.13,hz(p+12),.22,.045,{wave:'sine',pan:.38});});break;
       case 'boost':h(0,.57,.31,650,{type:'bandpass',end:3600,attack:.026,hold:.22});n(0,82,.32,.22,{wave:'sawtooth',to:260,cutoff:850,endCutoff:2400});break;
@@ -260,5 +346,9 @@
     if (ctx && document.hidden && ctx.state==='running') ctx.suspend().catch(()=>{});
     else if (ctx && !document.hidden && !settings.muted) unlock();
   });
-  window.NeonAudio={unlock,scene,mix,effect,motion};
+  // effect(name, strength): step, jump, land, enter, exit, horn, pulse, stun,
+  // alert, evaded, greet, theft, discovery, finish, boost, drift, impact,
+  // pad, count, go, click. Call street() during simulation with listener-relative
+  // pan (-1 left, +1 right) and proximity (0 far, 1 near).
+  window.NeonAudio={unlock,scene,mix,effect,motion,street};
 })();
