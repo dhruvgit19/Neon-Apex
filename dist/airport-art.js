@@ -13,6 +13,11 @@ const AirportArt=(()=>{
    }
   }m.mat=0;
  }
+ const stations=[
+  {name:'Airport Express',x:-365,z:-282},{name:'Halo Paddock',x:-314,z:3},
+  {name:'Yoru Market',x:-10,z:8},{name:'Orbital Central',x:57,z:207},
+  {name:'Azure Quay',x:286,z:74}
+ ];
  function build({R,C,box,q,solid,ringMesh,tree,light}){
  const chunks=[],concrete=C('#a8b3b1'),shell=C('#b7c5c6'),ink=C('#182a3a'),glass=C('#385b6c'),teal=C('#34cbb8'),gold=C('#ffca6e'),white=C('#eef4dc'),steel=C('#667d84');
  function bake(m,x,z,r,h){chunks.push({x,z,r,h,mesh:m.bake(true)})}
@@ -104,14 +109,36 @@ const AirportArt=(()=>{
  box(hang,xx,8.25,zz-14.36,32,.88,.32,ink);sign(hang,xx,8.43,zz-14.55,'HANGAR 02',.105,white,true);
  for(let j=0;j<3;j++){box(hang,xx-10+j*3,.03,zz+9,2.5,1.5,2,steel);solid(xx-10+j*3,zz+9,2.5,2,1.53)}
  bake(hang,xx,zz,27,12);
+ const west=new R.Mesh();
+ q(west,-612,-360,216,144,-.02,concrete);
+ q(west,-610,-395,212,28,.09,ink);
+ for(let xx=-707;xx<-506;xx+=12){q(west,xx,-395,6,.45,.13,white);for(const zz of [-408,-382])box(west,xx,.14,zz,.38,.24,.38,gold,3)}
+ for(let xx=-680;xx<=-530;xx+=50){
+  q(west,xx,-338,36,43,.07,C('#73858c'));q(west,xx,-342,.45,30,.12,gold);
+  box(west,xx,0,-298,39,6,12,glass);solid(xx,-298,39,12,6);
+  box(west,xx,6,-298,41,.55,14,shell);sign(west,xx,4,-304.1,'GATE '+(1+(xx+680)/50),.22,white,true);
+ }
+ bake(west,-611,-360,132,8);
+ const fence=new R.Mesh();
+ function perimeter(xx,zz,w,d){box(fence,xx,0,zz,w,2.6,d,concrete);solid(xx,zz,w,d,2.6);box(fence,xx,2.6,zz,w,.18,d,steel)}
+ perimeter(-503,-428,428,1);perimeter(-717,-358,1,140);perimeter(-289,-358,1,140);
+ perimeter(-547,-289,340,1);perimeter(-320,-289,62,1);
+ bake(fence,-503,-359,233,4);
+ for(const st of stations){
+  const m=new R.Mesh();for(const side of [-1,1]){const xx=st.x+side*2.9;box(m,xx,0,st.z,.22,3.7,.25,steel);solid(xx,st.z,.22,.25,3.7)}
+  box(m,st.x,3.65,st.z,6.7,.3,3.4,teal);box(m,st.x,2.75,st.z+1.65,6.7,.95,.16,ink);
+  sign(m,st.x,3,st.z+1.75,'METRO',.11,white);
+  bake(m,st.x,st.z,7,5)
+ }
  return chunks;
  }
  function aircraft({R,C,box},kind){
   const m=new R.Mesh(),rotor=new R.Mesh(),pearl=C('#d0dada'),navy=C('#25415b'),glass=C('#527b90'),gold=C('#eba75f'),rubber=C('#28313a');
   function hull(rows){let last=null;for(const [z,w,base,height] of rows){const ring=Array.from({length:10},(_,i)=>{const a=i*Math.PI/5;return [w*Math.cos(a),base+height*(1+Math.sin(a))/2,z]});
    if(last)for(let k=0;k<10;k++){const n=(k+1)%10;m.quad(last[k],last[n],ring[n],ring[k],k<5&&z>1?glass:k<5?pearl:navy)}last=ring}}
-  if(kind==='jet'){hull([[-6.8,.1,1.45,.4],[-4,.8,1,1.75],[1.8,1.12,.92,2.15],[3.8,.91,1.05,1.63],[6.6,.05,1.42,.18]]);
+  if(kind!=='heli'){hull([[-6.8,.1,1.45,.4],[-4,.8,1,1.75],[1.8,1.12,.92,2.15],[3.8,.91,1.05,1.63],[6.6,.05,1.42,.18]]);
    for(const s of [-1,1]){m.quad([s*.65,1.6,2],[s*6.9,1.65,-2],[s*6.85,1.58,-3.15],[s*.7,1.43,-1.5],pearl);m.quad([s*.34,1.72,-4.1],[s*2.84,2,-5.9],[s*2.65,1.93,-6.4],[s*.32,1.6,-5.7],navy);box(m,s*2.2,.89,-.23,.86,.72,2.35,navy);box(m,s*6.78,1.64,-2.61,.18,.13,.65,s<0?C('#ff655f'):C('#76f9ab'),3);for(let n=0;n<6;n++)box(m,s*.97,2.12,-3+n*.67,.075,.32,.36,glass)}
+   if(kind==='super'){for(const side of [-1,1]){box(m,side*4,.91,-1.36,.78,.68,2,navy);for(let n=0;n<8;n++)box(m,side*.93,2.52,-3+n*.62,.12,.16,.24,glass)}}
    m.quad([0,1.9,-5.9],[0,4.12,-6.42],[0,4.16,-5.75],[0,2.1,-3.55],gold);
    for(let [x,z] of [[0,3.5],[-.78,-1.8],[.78,-1.8]]){box(m,x,.15,z,.12,.95,.15,navy);box(m,x,.04,z,.32,.48,.59,rubber)}
   }else{hull([[-2.8,.32,1,.8],[-1.3,1.09,.6,1.85],[1.05,1.16,.58,2.18],[2.9,.69,.89,1.3],[3.45,.12,1.23,.4]]);
@@ -120,5 +147,5 @@ const AirportArt=(()=>{
   }
   return {body:m.bake(),rotor:kind==='heli'?rotor.bake():null}
  }
- return {build,aircraft}
+ return {build,aircraft,stations}
 })();

@@ -13,7 +13,7 @@ const City=(()=>{
   s.look=.13;s.weapon=0;clearInput();persist();toast('Detained · released in Lantern Ward'+(fine?' · ₡'+fine+' fine':''),4);
  });
  let apronAlert=false;
- const nearestAircraft=()=>Aviation.fleet.find(a=>a.y<.25&&distance(a,p)<6.4);
+ const nearestAircraft=()=>Aviation.fleet.find(a=>a.y<.25&&distance(a,p)<6.4*(a.size||1));
  let nextShot=0,radioTimer=0,closestLocal=null;
  function nearbyLocal(max=4.6){
   let best=null;for(const a of model.people){if(a.stun>0||Math.hypot(p.x-a.cx,p.z-a.cz)>51)continue;
@@ -227,13 +227,23 @@ const City=(()=>{
    toast(win?'Race won · +₡'+(race.stake||25):'Race lost · −₡'+race.stake,4);race=null;persist();sound('finish')
   }
  }
- function checkPlaces(){if(p.lift>4)return;const apron=p.x>=-504&&p.x< -288&&p.z< -345;if(apron&&!apronAlert&&!s.aircraft){apronAlert=true;const lit=Math.sin(s.time*.8)>.12;if(lit)bureau.report(2,'Apron beacon triggered');else toast('Airside · aircraft available',3)}if(!apron)apronAlert=false;let dirty=false;for(const v of places)if(distance(p,v)<8.2&&!discovered.has(v.id)){discovered.add(v.id);sound('discovery');toast('Discovered  /  '+v.name,3);dirty=true}
+ function stationHere(){return !s.driven&&!s.aircraft&&p.lift<1&&AirportArt.stations.find(st=>distance(p,st)<3.4)}
+ $('#metroRide').onclick=()=>{
+  const from=stationHere();if(!from)return;
+  clearInput();phase='city-chat';
+  panel('chat','<div class="eyebrow">KURO BAY METRO</div><h2>'+from.name+'</h2><p>Choose a destination. City rail travel is free.</p>',[
+   ...AirportArt.stations.filter(st=>st!==from).map(st=>[st.name,()=>{
+    p.x=st.x;p.z=st.z;p.vx=p.vz=p.vy=p.lift=0;persist();resumeCity();sound('discovery');toast('Arrived · '+st.name)
+   }]),['Leave station',resumeCity]])
+ };
+ function checkPlaces(){$('#metroRide').hidden=!stationHere();if(p.lift>4)return;const apron=p.x>=-504&&p.x< -288&&p.z< -345;if(apron&&!apronAlert&&!s.aircraft){apronAlert=true;const lit=Math.sin(s.time*.8)>.12;if(lit)bureau.report(2,'Apron beacon triggered');else toast('Airside · aircraft available',3)}if(!apron)apronAlert=false;let dirty=false;for(const v of places)if(distance(p,v)<8.2&&!discovered.has(v.id)){discovered.add(v.id);sound('discovery');toast('Discovered  /  '+v.name,3);dirty=true}
  if((health<100||kits<3)&&!bureau.status().stars&&distance(p,known('medical'))<6){kits=3;health=100;vitals();persist();toast('Treated at Tidecross · full health',3)}
  const active=goal();if(active&&distance(p,active)<7){if(job){credits+=250;deliveries++;job=null;sound('finish');toast('Delivery complete  /  +250 credits',3.5)}else{sound('discovery',.6);toast('Arrived  /  '+active.name)}atlasTarget=null;dirty=true}if(dirty)persist()}
  function drawMap(canvas,full){const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,f=full?Math.min(w/1100,h/915):1.58,cx=full?-209:p.x,cz=full?0:p.z,xy=(x,z)=>[(x-cx)*f+w/2,(cz-z)*f+h/2],pt=(x,z,col,rad)=>{const [a,b]=xy(x,z);g.fillStyle=col;g.beginPath();g.arc(a,b,rad,0,Math.PI*2);g.fill()};g.fillStyle='#12232c';g.fillRect(0,0,w,h);let xedge=xy(303,0)[0];g.fillStyle='#17434f';g.fillRect(xedge,0,w-xedge,h);g.lineWidth=full?3.3:4.5;g.strokeStyle='#455962';g.beginPath();for(let n=-10;n<=4;n++){g.moveTo(...xy(n*72,-432));g.lineTo(...xy(n*72,432))}for(let n=-6;n<=6;n++){g.moveTo(...xy(-720,n*72));g.lineTo(...xy(302,n*72))}g.stroke();g.fillStyle='#2a514a';let garden=xy(-204,-85);g.fillRect(...garden,48*f,48*f);
  const rect=(x,z,width,depth,color)=>{const [a,b]=xy(x,z);g.fillStyle=color;g.fillRect(a,b,width*f,depth*f)};
  rect(72,432,216,144,'#354a47');rect(80,413,198,18,'#7c8982');rect(134,383,19,94,'#5c6c65');rect(-503,-288,215,143,'#364d53');rect(-501,-392,211,23,'#75878a');rect(-404,-302,78,41,'#67958c');for(const a of Aviation.fleet)pt(a.x,a.z,'#a7ffe2',full?2.8:4);
  g.strokeStyle='#eca976';g.lineWidth=full?2:4;g.beginPath();for(let i=0;i<=120;i++){const v=Circuit.pos(i*Math.PI/60);if(i)g.lineTo(...xy(v.x,v.z));else g.moveTo(...xy(v.x,v.z))}g.stroke();
+ g.strokeStyle='#40c4bb';g.lineWidth=full?1.8:2;g.beginPath();AirportArt.stations.forEach((st,i)=>{const v=xy(st.x,st.z);if(i)g.lineTo(...v);else g.moveTo(...v)});g.stroke();for(const st of AirportArt.stations)pt(st.x,st.z,'#adfff4',3);
  const target=goal();if(target){g.strokeStyle='#c6ff39';g.lineWidth=1.6;g.setLineDash([4,5]);g.beginPath();g.moveTo(...xy(p.x,p.z));g.lineTo(...xy(target.x,target.z));g.stroke();g.setLineDash([])}
  for(let v of places){const [x,y]=xy(v.x,v.z);g.fillStyle=v.color;g.beginPath();g.arc(x,y,full?6.4:4.5,0,Math.PI*2);g.fill();if(full){g.fillStyle='#0d222b';g.font='bold 9px monospace';g.textAlign='center';g.fillText(v.mark,x,y+3.1)}}
  for(const u of bureau.units)pt(u.x,u.z,'#ff687e',full?4.2:5);if(!full)for(const c of model.parked)pt(c.x,c.z,'#e9be75',2.8);const [x,y]=xy(p.x,p.z);g.save();g.translate(x,y);g.rotate(p.yaw);g.fillStyle='#d1ff4f';g.strokeStyle='#152622';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-9);g.lineTo(6,6);g.lineTo(0,3);g.lineTo(-6,6);g.closePath();g.fill();g.stroke();g.restore();g.fillStyle='#d5e2e1';g.textAlign='left';g.font='bold 12px monospace';g.fillText('N',9,16)}

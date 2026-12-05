@@ -22,6 +22,10 @@ const KuroMap=(()=>{
  {id:'glasswater',name:'Glasswater Conservatory',area:'Glasswater',x:-684,z:-138,mark:'G',color:'#93cf9b'},
  {id:'beacon',name:'Beacon Steps Lookout',area:'Beacon Steps',x:-612,z:294,mark:'B',color:'#c5b8ec'});
  const area=(x,z)=>x< -504?(z>220?'Beacon Steps':z<0?'Glasswater':x> -576?'Tidecross':'Copperbell'):x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
+ for(const station of AirportArt.stations){
+  if(station.x===57 && station.z===207) continue;
+  places.push({id:'metro-'+station.x,name:station.name+' Station',area:area(station.x,station.z),x:station.x,z:station.z,mark:'M',color:'#56dace'});
+ }
  return {block,places,area}
 })();
 const CityModel=(()=>{
@@ -181,7 +185,7 @@ const CityModel=(()=>{
    ringMesh(m,x,-4,z,135+i%5*15,88+i%4*16,21,14,22+(i*19)%61,C(i%2?'#516b67':'#566e70'),9,a)}
   return m.bake()
  }
- function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
+ function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
  vehicles=[vehicle(0,'#799f91'),vehicle(1,'#d7a337'),vehicle(2,'#75909e'),vehicle(3,'#418d90'),vehicle(4,'#a06b59'),vehicle(5,'#91a5b0'),ServiceFleet.tank(kit),vehicle(7,"#ff493b")];
@@ -213,6 +217,7 @@ const CityModel=(()=>{
   traffic.push({cx,cz,t:rand()*245,v:5+rand()*4,kind:n%5,rad:32.1,dir:1,trafficId:2000+n});
   for(let k=0;k<4;k++)people.push({cx,cz,t:k*48+n*11,speed:.74+rand()*.72,body:1+(n+k)%5,stride:rand()*5,rad:27,dir:k%2?1:-1,id:3000+n*4+k})}
  for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(Circuit.inside(list[i].cx,list[i].cz))list.splice(i,1);
+ for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(list[i].cx< -504&&list[i].cz< -288)list.splice(i,1);
  Circuit.paddock.forEach((car,design)=>parked.push({...car,design,kind:7,v:0,yaw:0}));
  StreetPhysics.seed({parked,traffic,route});R.heightfield(obstacles);ready=true}
  // Constant-speed rounded rectangles keep traffic and walkers inside their respective lanes.
@@ -232,7 +237,7 @@ const CityModel=(()=>{
  let shoulder=pos(.234*side,1.383,0);limb(a.arm,shoulder,sh);limb(a.fore,pos(.234*side,1.383-.29*Math.cos(sh),.29*Math.sin(sh)),el);limb(a.hand,pos(.234*side,1.383-.29*Math.cos(sh)-.265*Math.cos(el),.29*Math.sin(sh)+.265*Math.sin(el)),el)}}
  function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !nearbyObstacles(x,z,r).some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
  function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return nearbyObstacles(x,z,.22).some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
- function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
+ function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
  const high=air?Math.min(1,air.y/75):0;const steep=air?(state.viewBlend||0):0;
  for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
  eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8+high*4+steep*4:0),focus[2]+cy*2.8];
@@ -250,10 +255,10 @@ const CityModel=(()=>{
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
  const radar=GarrisonArt.radarPose;if(visible(radar.x,radar.z,10,radar.y))object(radarMesh,radar.x,radar.y,radar.z,state.time*.55);
 
- for(const a of Aviation.fleet)if(visible(a.x,a.z,13,a.y+2)){
+ for(const a of Aviation.fleet)if(visible(a.x,a.z,13*(a.size||1),a.y+2)){
   const v=aircraftMeshes[a.kind],cs=Math.cos(a.yaw),sn=Math.sin(a.yaw),cb=Math.cos(a.bank),sb=Math.sin(a.bank),cp=Math.cos(a.pitch),sp=Math.sin(a.pitch);
   const right=[cs*cb-sn*sp*sb,cp*sb,-sn*cb-cs*sp*sb],up=[-cs*sb-sn*sp*cb,cp*cb,sn*sb-cs*sp*cb],front=[sn*cp,sp,cs*cp],org=[a.x,a.y+.08,a.z];
-  R.draw(v.body,org,right,up,front);
+  const scale=a.size||1;R.draw(v.body,org,right.map(n=>n*scale),up.map(n=>n*scale),front.map(n=>n*scale));
   for(const [i,hub] of (v.rotors||[]).entries()){
    const phase=a.spin*(i?-1:1),cs=Math.cos(phase),sn=Math.sin(phase),anchor=org.map((n,j)=>n+hub.x*right[j]+hub.y*up[j]+hub.z*front[j]);R.draw(hub.mesh,anchor,right.map((n,j)=>n*cs+front[j]*sn),up,front.map((n,j)=>n*cs-right[j]*sn))}
   if(v.rotor){const c=Math.cos(a.spin),s=Math.sin(a.spin);R.draw(v.rotor,org,right.map((n,i)=>n*c+front[i]*s),up,front.map((n,i)=>n*c-right[i]*s))}
