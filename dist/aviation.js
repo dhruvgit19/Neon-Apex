@@ -29,7 +29,7 @@ const Aviation=(()=>{
   const samples=[[0,0],[0,heli?3:5],[heli?2.4:5.4,0],[heli?-2.4:-5.4,0]],cs=Math.cos(a.yaw),sn=Math.sin(a.yaw);
   if(heli){
    let roof=0;
-   for(const o of model.obstacles){
+   for(const o of model.nearbyObstacles(x,z,2.5)){
     if(Math.abs(x-o.x)<o.w+2.5&&Math.abs(z-o.z)<o.d+2.5)roof=Math.max(roof,o.h);
    }
    if(roof>0 && y<roof+.12){

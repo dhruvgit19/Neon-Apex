@@ -31,7 +31,22 @@ const CityModel=(()=>{
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647},choice=a=>a[Math.floor(rand()*a.length)],mult=(v,s)=>v.map(n=>n*s);
  const q=(m,x,z,w,d,y,c,mat=0)=>{m.mat=mat;m.quad([x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],c);m.mat=0};
  function box(m,x,y,z,w,h,d,c,mat=0){m.mat=mat;m.box(x,y,z,w,h,d,c);m.mat=0}
- function solid(x,z,w,d,h){obstacles.push({x,z,w:w/2,d:d/2,h})}
+ // Eight metres covers the full diagonal of every ground vehicle and its clearance.
+ const obstacleCells=new Map(),emptyCell=[];
+ function nearbyObstacles(x,z,r=0){
+  if(r>8)return obstacles;
+  return obstacleCells.get(Math.floor(x/24)*1024+Math.floor(z/24))||emptyCell;
+ }
+ function solid(x,z,w,d,h){
+  const obstacle={x,z,w:w/2,d:d/2,h};obstacles.push(obstacle);
+  for(let i=Math.floor((x-w/2-8)/24);i<=Math.floor((x+w/2+8)/24);i++){
+   for(let j=Math.floor((z-d/2-8)/24);j<=Math.floor((z+d/2+8)/24);j++){
+    const key=i*1024+j;
+    if(!obstacleCells.has(key))obstacleCells.set(key,[]);
+    obstacleCells.get(key).push(obstacle);
+   }
+  }
+ }
  function ringMesh(m,x,y,z,rx,rz,topX,topZ,h,c,n=8,twist=0){const lower=[],upper=[];for(let i=0;i<n;i++){let a=i*Math.PI*2/n+twist;lower.push([x+rx*Math.cos(a),y,z+rz*Math.sin(a)]);upper.push([x+topX*Math.cos(a),y+h,z+topZ*Math.sin(a)])}for(let i=0;i<n;i++){const j=(i+1)%n;m.quad(lower[i],lower[j],upper[j],upper[i],mult(c,.78+.19*Math.cos(i*2*Math.PI/n-.6)));m.tri([x,y+h,z],upper[i],upper[j],c)}}
  function poster(m,x,y,z,w,h,id,side=0){m.mat=10+id;const p=(u,v)=>[x+Math.cos(side)*u,y+v,z-Math.sin(side)*u];m.quad(p(-w/2,0),p(w/2,0),p(w/2,h),p(-w/2,h),C(CityMaterials.signs[id][3]));m.mat=0;signs.push({x,y:y+h*.51,z,id,w,h,side})}
  function tower(m,x,z,w,d,h,style,sign){const colors=[C('#324855'),C('#434957'),C('#3a5058'),C('#484959')],c=choice(colors),accent=[palette.blue,palette.pink,palette.gold,C('#a8e397')][style];
@@ -209,14 +224,14 @@ const CityModel=(()=>{
  const d=a.rad,rr=a.rad>30?4.5:2.8,side=2*(d-rr),arc=rr*Math.PI/2,len=side+arc,per=len*4;
  const s=(a.t%per+per)%per,k=Math.floor(s/len),u=s-k*len;let x,z,yaw;if(u<side){x=-d+rr+u;z=-d;yaw=Math.PI/2}else{const ang=(u-side)/rr-Math.PI/2;x=d-rr+rr*Math.cos(ang);z=-d+rr+rr*Math.sin(ang);yaw=-ang}
  const rot=k*Math.PI/2,cs=Math.cos(rot),sn=Math.sin(rot);return {x:a.cx+x*cs-z*sn,z:a.cz+x*sn+z*cs,yaw:yaw-rot+(a.dir<0?Math.PI:0)}}
- function update(dt,player){for(const a of people){if(a.stun>0){a.stun-=dt;if(a.stun<=0&&a.hp===0)a.hp=65;continue}if(a.chat>0){a.chat-=dt;continue}const pace=a.panic>0?2.8:1;a.panic=Math.max(0,(a.panic||0)-dt);const last=a.t;a.t+=dt*a.speed*a.dir*pace;if(Math.abs(player.x-a.cx)<45&&Math.abs(player.z-a.cz)<45){const v=route(a);if(Math.hypot(v.x-player.x,v.z-player.z)<.85)a.t=last;}a.stride+=dt*a.speed*4.5*pace}StreetPhysics.advance(dt,{traffic,route})}
+ function update(dt,player){for(const a of people){if(a.stun>0){a.stun-=dt;if(a.stun<=0&&a.hp===0)a.hp=65;continue}if(a.chat>0){a.chat-=dt;continue}const pace=a.panic>0?2.8:1;a.panic=Math.max(0,(a.panic||0)-dt);const last=a.t;a.t+=dt*a.speed*a.dir*pace;if(Math.abs(player.x-a.cx)<45&&Math.abs(player.z-a.cz)<45){const v=route(a);if(Math.hypot(v.x-player.x,v.z-player.z)<.85)a.t=last;}a.stride+=dt*a.speed*4.5*pace}StreetPhysics.advance(dt,CityModel)}
  function object(mesh,x,y,z,yaw,s=1,pitch=0){let cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);R.draw(mesh,[x,y,z],[cs*s,0,-sn*s],[-sn*sp*s,cp*s,-cs*sp*s],[sn*cp*s,sp*s,cs*cp*s])}
  function person(x,y,z,yaw,body,phase,pace,jump=0){let a=bodies[body],cs=Math.cos(yaw),sn=Math.sin(yaw),bob=.032*Math.abs(Math.sin(phase))*pace+Math.sin(phase*.5)*.01,base=y+.19+bob;const pos=(xx,yy,zz)=>[x+cs*xx+sn*zz,base+yy,z-sn*xx+cs*zz];
  object(a.torso,x,base,z,yaw);for(let side of [-1,1]){let swing=Math.sin(phase)*side*pace;let hip=swing*.62+jump*.18,knee=hip-Math.max(0,-swing)*.81-jump*.39,sh=.65*-swing-.10,el=sh+.22+.30*pace;
  const limb=(mesh,pp,pitch)=>object(mesh,...pp,yaw,1,pitch);let h=pos(.105*side,.85,0);limb(a.thigh,h,hip);let kneeP=pos(.105*side,.85-.399*Math.cos(hip),.399*Math.sin(hip));limb(a.shin,kneeP,knee);let foot=pos(.105*side,.85-.399*Math.cos(hip)-.367*Math.cos(knee),.399*Math.sin(hip)+.367*Math.sin(knee));limb(a.shoe,foot,knee*.30);
  let shoulder=pos(.234*side,1.383,0);limb(a.arm,shoulder,sh);limb(a.fore,pos(.234*side,1.383-.29*Math.cos(sh),.29*Math.sin(sh)),el);limb(a.hand,pos(.234*side,1.383-.29*Math.cos(sh)-.265*Math.cos(el),.29*Math.sin(sh)+.265*Math.sin(el)),el)}}
- function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !obstacles.some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
- function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return obstacles.some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
+ function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !nearbyObstacles(x,z,r).some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
+ function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return nearbyObstacles(x,z,.22).some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
  function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
  const high=air?Math.min(1,air.y/75):0;const steep=air?(state.viewBlend||0):0;
  for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
@@ -257,5 +272,5 @@ const CityModel=(()=>{
  if(!R.accelerated){const overlay=document.querySelector('#effects'),g=overlay.getContext('2d');for(const s of signs){if(Math.hypot(s.x-p.x,s.z-p.z)>32)continue;const dx=cam.eye[0]-s.x,dz=cam.eye[2]-s.z;if(dx*(-Math.sin(s.side))+dz*(-Math.cos(s.side))<0)continue;const v=R.project([s.x,s.y,s.z]);if(!v||v[2]*s.h<7)continue;const size=Math.min(55,v[2]*s.h*.45);g.font='bold '+size+'px Arial';g.fillStyle='#ffefe1';g.textAlign='center';g.fillText(CityMaterials.signs[s.id][0],v[0],v[1]+size*.3,Math.min(v[2]*s.w,320))}}
  }
  function drawVehicle(c){const mesh=c.kind===7?gpMeshes[c.design||0]:vehicles[c.kind];const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind]||mesh,c.x,0,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(mesh,c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))person(c.x,.14,c.z,c.yaw,4,0,0,.95)}
- return {build,render,update,free,sight,route,parked,people,traffic,obstacles,types}
+ return {build,render,update,free,sight,route,parked,people,traffic,obstacles,nearbyObstacles,types}
 })();

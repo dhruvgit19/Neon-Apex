@@ -37,7 +37,7 @@ const StreetPhysics=(()=>{
  function bodyFree(model,o,p){
   const h=hull(p,o.kind),limit=h.r+1;
   if(p.x-h.r< -719||p.x+h.r>303||p.z-h.r< -431||p.z+h.r>431)return false;
-  for(const b of model.obstacles){if(Math.abs(b.x-p.x)>b.w+limit||Math.abs(b.z-p.z)>b.d+limit)continue;
+  for(const b of model.nearbyObstacles(p.x,p.z,limit)){if(Math.abs(b.x-p.x)>b.w+limit||Math.abs(b.z-p.z)>b.d+limit)continue;
    if(overlaps(h,{x:b.x,z:b.z,c:1,s:0,w:b.w,d:b.d,r:Math.hypot(b.w,b.d)}))return false}
   return !hit(o,p,o.kind);
  }
