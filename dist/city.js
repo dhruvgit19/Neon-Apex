@@ -198,7 +198,8 @@ const City=(()=>{
  const v=Math.hypot(p.vx,p.vz);if(s.weapon)p.yaw=s.look;else if(v>.2)p.yaw+=angle(p.yaw,Math.atan2(p.vx,p.vz))*(1-Math.exp(-dt*11));p.anim+=(Math.min(1.4,v/3.9)-p.anim)*(1-Math.exp(-dt*8));p.stride+=dt*(v>.16?3.3+v*1.4:.9);p.vy-=14*dt;p.lift+=p.vy*dt;if(p.lift<=0){if(p.vy< -3)sound('land',.48);p.lift=0;p.vy=0}
  if(p.lift===0&&v>.55){footclock+=v*dt;if(footclock>(run?1.85:1.36)){footclock=0;sound('step',run?.60:.40)}}NeonAudio.motion(0,0,0,false)}
  }
- let race=null,beat=-1;
+ let race=null,beat=-1,passNear=false;
+ $('#ticketDesk').onclick=()=>{clearInput();phase='city-chat';panel('chat','<div class="eyebrow">HALO GRAND PRIX</div><h2>Race day admission</h2><p>General admission is free. Follow the start straight to the Vortex paddock. Practice pays ₡25 for beating the 54-second course record.</p>',[['Watch from grandstand',()=>{s.seated=true;resumeCity();toast('Grandstand view · move to leave',4)}],['Mark starting grid',()=>{atlasTarget='circuit';persist();resumeCity()}],['Close',resumeCity]])};
  $('#grid').onclick=()=>{
   if(race||s.driven?.kind!==7||distance(p,known('circuit'))>12)return;
   const stake=Number($('#stake').value);if(stake>credits){toast('Insufficient credits · choose practice');return}
@@ -207,15 +208,21 @@ const City=(()=>{
  function circuitFrame(){
   const here=Circuit.inside(p.x,p.z),entry=here&&distance(p,known('circuit'))<=12&&s.driven?.kind===7;
   $('#gp').hidden=!entry&&!race;$('#stake').hidden=$('#grid').hidden=!!race;
+  if(s.seated&&(pressed.size||s.driven||s.aircraft||s.down||Math.hypot(stick.x,stick.y)>.1))s.seated=false;
+  const booking=Math.hypot(p.x-(Circuit.x+83),p.z-(Circuit.z+133))<17&&!s.driven&&!s.aircraft;
+  $('#ticketDesk').hidden=!booking||s.seated;
+  const spectator=s.seated?{x:Circuit.x+21,z:Circuit.z+133}:p;
+  const passing=here&&distance(spectator,Circuit.pos(s.raceAngle??s.time*.35,3))<21;
+  if(passing&&!passNear)sound('gpPass',.85);passNear=passing;
   if(here&&beat!==Math.floor(s.time*2.5)){beat=Math.floor(s.time*2.5);sound('grandstand',.65)}
   if(!race){s.raceGate=null;s.raceAngle=null;$('#split').textContent='';return}
-  const age=s.time-race.start;s.raceAngle=age*2*Math.PI/34;
+  const age=s.time-race.start;s.raceAngle=age*2*Math.PI/Circuit.lapTime;
   s.raceGate=race.gate;const goal=Circuit.pos(race.gate*Math.PI/8);
-  const radial=Math.hypot((p.x-Circuit.x)/88,(p.z-Circuit.z)/48);
-  if(distance(p,goal)<12&&Math.abs(radial-1)<.16)race.gate++;
-  $('#split').textContent='  '+Math.max(0,34-age).toFixed(1)+' s · Gate '+Math.min(16,race.gate)+'/16';
-  if(age>=34||race.car!==s.driven||!here||race.gate>16||Math.abs(radial-1)>.24){
-   const win=race.gate>16&&age<34;if(win)credits+=2*race.stake+(race.stake?0:25);
+  const offset=Circuit.trackDistance(p);
+  if(distance(p,goal)<12&&offset<9)race.gate++;
+  $('#split').textContent='  '+Math.max(0,Circuit.lapTime-age).toFixed(1)+' s · Gate '+Math.min(16,race.gate)+'/16';
+  if(age>=Circuit.lapTime||race.car!==s.driven||!here||race.gate>16||offset>18){
+   const win=race.gate>16&&age<Circuit.lapTime;if(win)credits+=2*race.stake+(race.stake?0:25);
    toast(win?'Race won · +₡'+(race.stake||25):'Race lost · −₡'+race.stake,4);race=null;persist();sound('finish')
   }
  }
@@ -225,6 +232,7 @@ const City=(()=>{
  function drawMap(canvas,full){const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,f=full?Math.min(w/1100,h/915):1.58,cx=full?-209:p.x,cz=full?0:p.z,xy=(x,z)=>[(x-cx)*f+w/2,(cz-z)*f+h/2],pt=(x,z,col,rad)=>{const [a,b]=xy(x,z);g.fillStyle=col;g.beginPath();g.arc(a,b,rad,0,Math.PI*2);g.fill()};g.fillStyle='#12232c';g.fillRect(0,0,w,h);let xedge=xy(303,0)[0];g.fillStyle='#17434f';g.fillRect(xedge,0,w-xedge,h);g.lineWidth=full?3.3:4.5;g.strokeStyle='#455962';g.beginPath();for(let n=-10;n<=4;n++){g.moveTo(...xy(n*72,-432));g.lineTo(...xy(n*72,432))}for(let n=-6;n<=6;n++){g.moveTo(...xy(-720,n*72));g.lineTo(...xy(302,n*72))}g.stroke();g.fillStyle='#2a514a';let garden=xy(-204,-85);g.fillRect(...garden,48*f,48*f);
  const rect=(x,z,width,depth,color)=>{const [a,b]=xy(x,z);g.fillStyle=color;g.fillRect(a,b,width*f,depth*f)};
  rect(72,432,216,144,'#354a47');rect(80,413,198,18,'#7c8982');rect(134,383,19,94,'#5c6c65');rect(-503,-288,215,143,'#364d53');rect(-501,-392,211,23,'#75878a');rect(-404,-302,78,41,'#67958c');for(const a of Aviation.fleet)pt(a.x,a.z,'#a7ffe2',full?2.8:4);
+ g.strokeStyle='#eca976';g.lineWidth=full?2:4;g.beginPath();for(let i=0;i<=120;i++){const v=Circuit.pos(i*Math.PI/60);if(i)g.lineTo(...xy(v.x,v.z));else g.moveTo(...xy(v.x,v.z))}g.stroke();
  const target=goal();if(target){g.strokeStyle='#c6ff39';g.lineWidth=1.6;g.setLineDash([4,5]);g.beginPath();g.moveTo(...xy(p.x,p.z));g.lineTo(...xy(target.x,target.z));g.stroke();g.setLineDash([])}
  for(let v of places){const [x,y]=xy(v.x,v.z);g.fillStyle=v.color;g.beginPath();g.arc(x,y,full?6.4:4.5,0,Math.PI*2);g.fill();if(full){g.fillStyle='#0d222b';g.font='bold 9px monospace';g.textAlign='center';g.fillText(v.mark,x,y+3.1)}}
  for(const u of bureau.units)pt(u.x,u.z,'#ff687e',full?4.2:5);if(!full)for(const c of model.parked)pt(c.x,c.z,'#e9be75',2.8);const [x,y]=xy(p.x,p.z);g.save();g.translate(x,y);g.rotate(p.yaw);g.fillStyle='#d1ff4f';g.strokeStyle='#152622';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-9);g.lineTo(6,6);g.lineTo(0,3);g.lineTo(-6,6);g.closePath();g.fill();g.stroke();g.restore();g.fillStyle='#d5e2e1';g.textAlign='left';g.font='bold 12px monospace';g.fillText('N',9,16)}

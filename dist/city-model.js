@@ -123,7 +123,17 @@ const CityModel=(()=>{
  const m=new R.Mesh(),paint=C(color),rubber=C('#19232c'),glass=C('#344f64');
  function wheel(x,z,r){const sides=12;for(let n=0;n<sides;n++){let a=n*2*Math.PI/sides,b=(n+1)*2*Math.PI/sides;const pt=(w,t,rad)=>[x+w,r+.06+rad*Math.sin(t),z+rad*Math.cos(t)];m.quad(pt(-.155,a,r),pt(.155,a,r),pt(.155,b,r),pt(-.155,b,r),rubber);for(let k of [-1,1])m.tri([x+k*.158,r+.06,z],pt(k*.158,a,r),pt(k*.158,b,r),n%3===0?palette.steel:rubber)}}
  if(kind===7){for(let side of [-1,1]){for(let end of [-1,1])wheel(side*.96,end*1.51,.38);box(m,side*.59,.22,-.27,.55,.36,1.65,paint);box(m,side*.68,.38,-1.97,.12,.52,.26,rubber)}
- box(m,0,.18,0,.86,.35,3.7,paint);box(m,0,.38,1.3,.39,.22,1.63,paint);box(m,0,.21,2.14,2.07,.11,.42,palette.white);box(m,0,.88,-1.99,2.1,.14,.5,paint);box(m,0,.53,-.47,.65,.42,1,paint);box(m,0,.55,.18,.52,.29,.54,rubber);box(m,0,.81,.14,.32,.26,.36,palette.gold)}
+ box(m,0,.18,0,.86,.35,3.7,paint);box(m,0,.38,1.3,.39,.22,1.63,paint);box(m,0,.21,2.14,2.07,.11,.42,palette.white);box(m,0,.88,-1.99,2.1,.14,.5,paint);box(m,0,.53,-.47,.65,.42,1,paint);box(m,0,.55,.18,.52,.29,.54,rubber);box(m,0,.81,.14,.32,.26,.36,palette.gold);
+  for(const side of [-1,1]){
+   m.quad([side*.18,.58,1.98],[side*.44,.68,.48],[side*.42,.36,.42],[side*.17,.35,2.08],paint);
+   m.quad([side*.84,.35,-1.02],[side*.84,.60,.48],[side*.39,.73,.65],[side*.32,.54,-1.5],paint);
+   box(m,side*.35,.87,.08,.06,.07,.75,rubber);box(m,side*.35,.56,-.23,.07,.34,.08,rubber);
+   for(const end of [-1,1])box(m,side*.65,.37,end*1.5,.63,.08,.11,rubber);
+   box(m,side*1.02,.18,2.08,.07,.32,.55,paint);box(m,side*1.03,.77,-2,.08,.4,.54,rubber);
+  }
+  box(m,0,.87,.46,.73,.07,.08,rubber);box(m,0,.62,.46,.06,.25,.08,rubber);
+  box(m,0,.38,2.0,1.91,.07,.23,paint);box(m,0,.77,-2.08,1.98,.06,.28,rubber);
+  m.tri([0,1.17,-.62],[0,.61,-1.78],[0,.62,-.54],paint)}
  else if(kind===4){wheel(0,-.91,.39);wheel(0,.91,.39);box(m,0,.54,0,.53,.39,1.38,paint);box(m,0,.92,-.23,.40,.11,.74,rubber);box(m,0,.90,.45,.39,.28,.55,paint);box(m,0,1.15,.67,.79,.07,.10,palette.steel);box(m,0,1.04,.78,.33,.18,.13,palette.blue,3);box(m,0,.77,-.86,.26,.1,.18,palette.pink,3)}
  else if(kind===3){box(m,0,.37,0,2.55,2.48,8.45,paint);box(m,0,1.44,0,2.58,1.18,8.25,glass);for(let k=-3;k<=3;k++)box(m,0,1.44,k*1.01,2.61,1.22,.13,paint);box(m,0,2.8,0,2.58,.17,8.47,palette.steel);box(m,0,2.38,4.23,1.84,.35,.08,palette.gold,3);for(let k of [-1,1]){box(m,k*1.28,.82,0,.09,.21,8.42,palette.gold);box(m,k*.9,.89,4.24,.45,.15,.06,palette.white,3);for(let j of [-1,1])wheel(k*1.21,j*2.78,.51)}}
  else{box(m,0,.35,0,2.04,.64,4.54,palette.white);box(m,0,.98,-.14,1.78,.64,2.24,glass);box(m,0,1.61,-.14,1.72,.10,2.15,rubber);for(let k of [-1,1]){box(m,k*.43,1.74,-.12,.64,.16,.34,k<0?C('#ff3c57'):C('#367dff'),3);box(m,k*1.03,.72,0,.04,.21,4.15,rubber);for(let j of [-1,1])wheel(k*1.01,j*1.45,.35)}}
@@ -198,13 +208,14 @@ const CityModel=(()=>{
  for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
  eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8+high*4+steep*4:0),focus[2]+cy*2.8];
  if(state.weapon&&!car){eye[0]+=cy*.65;eye[2]-=sy*.65;eye[1]=p.lift+1.95+state.pitch*.65;target=[p.x+sy*24,p.lift+1.35+state.pitch*.3,p.z+cy*24]}
+ if(state.seated&&!state.down){eye=[Circuit.x+21,9,Circuit.z+133];target=[Circuit.x+40,1,Circuit.z+105]}
  R.begin(eye,target,car?.96:1.04,state.time,state.scale);const cam=R.camera,limit=air?(R.accelerated?1100:570):(R.accelerated?350:115);
  const visible=(x,z,r,y=0)=>{const dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2];
   const depth=dx*cam.fwd[0]+dy*cam.fwd[1]+dz*cam.fwd[2],side=Math.abs(dx*cam.rgt[0]+dz*cam.rgt[2]),vertical=Math.abs(dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2]);
   return depth+r>0&&depth-r<limit&&side<Math.max(0,depth)*cam.w/(cam.h*cam.lens)+r*1.7&&vertical<Math.max(0,depth)/cam.lens+r*1.6};
 
  if(state.raceGate){for(const lane of [-8.6,8.6]){const g=Circuit.pos(state.raceGate*Math.PI/8,lane);R.halo([g.x,3,g.z],2,"188,255,82",.95,1)}}
- if(air)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,115)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
+ if(air)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,184)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
  for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
   const range=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78);const far=c.far=range>(R.accelerated?155:90)+(c.far?-12:12);
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
