@@ -19,6 +19,11 @@ const Circuit=(()=>{
   return {x:a.x+(b.x-a.x)*t-lane*Math.cos(yaw),z:a.z+(b.z-a.z)*t+lane*Math.sin(yaw),yaw}
  }
  function trackDistance(p){let best=Infinity;for(const v of samples)best=Math.min(best,(v.x-p.x)**2+(v.z-p.z)**2);return Math.sqrt(best)}
+ const paddock=[
+  {name:'Vortex GP',color:'#ed493c',x:x-10,z:z+99},
+  {name:'Mistral R',color:'#15bfc2',x,z:z+99},
+  {name:'Solstice RS',color:'#ffb62f',x:x+10,z:z+99}
+ ];
  function build({R,C,q,box,solid}){
   const m=new R.Mesh();
   q(m,x,z,216,288,0,C('#477267'));
@@ -28,7 +33,9 @@ const Circuit=(()=>{
   }
   for(let i=0;i<240;i++){
    let a=i*Math.PI/120,b=(i+1)*Math.PI/120;
-   strip(a,b,-7,7,'#323a46');
+   const shade=Math.round(56+8*Math.cos(a*12));
+   strip(a,b,-6.72,6.72,'#'+[shade-8,shade,shade+8].map(v=>v.toString(16).padStart(2,'0')).join(''));
+   strip(a,b,-7,-6.72,'#f1efe6');strip(a,b,6.72,7,'#f1efe6');
    for(let edge of [-8,7])strip(a,b,edge,edge+1,i%2?'#ed584f':'#e4dbc4');
   }
   for(let g=0;g<16;g++)for(const lane of [-8.6,8.6]){
@@ -42,10 +49,33 @@ const Circuit=(()=>{
    for(let n=0;n<55;n++){let xx=x-64+n*2.35;box(m,xx,h,zz,.56,.85,.5,C(['#e36a59','#678dab','#d8c68e','#dadcda'][(n*7+row)%4]));box(m,xx,h+.85,zz,.36,.35,.34,C('#bb9077'))}
   }
   for(let side of [-1,1])for(let n=-2;n<=2;n++){let xx=x+n*31,zz=z+side*139;box(m,xx,0,zz,.45,16,.45,C('#71808d'));solid(xx,zz,.45,.45,16);box(m,xx,16,zz,5,.65,1,C('#fff0ba'),3)}
-  for(let n=0;n<12;n++)q(m,x,z+120-6+n,1,1,.1,C(n%2?'#eee8d6':'#141923'));
+  for(let row=0;row<2;row++)for(let n=0;n<14;n++)q(m,x+row*.65,z+113.5+n,.65,1,.15,C((row+n)%2?'#f5f1e7':'#19202b'));
+  for(let i=0;i<9;i++){
+   const xx=x-3-i*4.4,zz=z+120+(i%2?2.8:-2.8);
+   q(m,xx,zz,.2,2.8,.16,C('#eeeadc'));
+   for(const side of [-1,1])q(m,xx-.8,zz+side*1.4,1.7,.18,.16,C('#eeeadc'));
+  }
   const steel=C('#233546'),silver=C('#a8bec5'),red=C('#ff593e'),ice=C('#e5fff8'),glass=C('#568699');
   const part=(xx,y,zz,w,h,d,c)=>box(m,x+xx,y,z+zz,w,h,d,c);
   const wall=(xx,zz,w,d,h,c)=>{part(xx,0,zz,w,h,d,c);solid(x+xx,z+zz,w,d,h)};
+  // The walls stop at the entries; the openings are shared by pedestrians and vehicles.
+  function barrier(cx,cz,w,d){
+   wall(cx,cz,w,d,3.1,C('#77868d'));part(cx,3.1,cz,w,.18,d,steel);
+   const alongX=w>d,span=Math.max(w,d),posts=Math.ceil(span/8);
+   for(let n=0;n<=posts;n++){const step=span*(n/posts-.5);
+    part(cx+(alongX?step:0),3.25,cz+(alongX?0:step),.16,1.55,.16,silver)}
+   for(let n=0;n<3;n++)part(cx,3.55+n*.53,cz,alongX?w:.1,.065,alongX?.1:d,silver);
+  }
+  for(const end of [-1,1]){
+   barrier(-18,end*142,174,1.25);barrier(98,end*142,14,1.25);
+   barrier(end*105,-41,1.25,202);barrier(end*105,110,1.25,64);
+  }
+  for(let i=0;i<12;i++){
+   const angle=i*Math.PI/6,head=pos(angle,11.7),lane=pos(angle,9.4);
+   box(m,head.x,0,head.z,.32,10.8,.32,silver);solid(head.x,head.z,.32,.32,10.8);
+   box(m,head.x,10.6,head.z,3.2,1.05,1.1,steel);
+   for(let n=-1;n<=1;n++)box(m,head.x+n,10.48,head.z,.82,.78,1.18,ice,3);
+  }
   // Covered stands, with separate roof bays and an open front.
   for(const side of [-1,1])for(let bay=-2;bay<=2;bay++){
    const xx=bay*27;
@@ -56,6 +86,10 @@ const Circuit=(()=>{
   }
   // Walk-in pit garages along the pit lane, with service carts and a glazed hospitality deck.
   q(m,x,z+99,84,12,.13,C('#63727a'));
+  for(const car of paddock){
+   for(const side of [-1,1])q(m,car.x+side*2.3,car.z,.16,6.2,.18,C('#f2eacb'));
+   q(m,car.x,car.z-3,4.6,.18,.18,C(car.color));
+  }
   for(let i=-3;i<=3;i++){
    const xx=i*10;wall(xx,86,9.8,.55,4.8,steel);wall(xx-4.8,90,.35,8,4.8,silver);
    part(xx,4.7,90,10,.45,9,steel);part(xx,5.15,90,9.8,2.4,8,glass);
@@ -73,5 +107,5 @@ const Circuit=(()=>{
   for(let n=0;n<5;n++)part(47.31,7.25,117+n*1.4,.12,.62,.68,red);
   return {x,z,r:184,h:20,mesh:m.bake()}
  }
- return {x,z,pos,build,length,lapTime,trackDistance,inside:(a,b)=>Math.abs(a-x)<108&&Math.abs(b-z)<144}
+ return {x,z,pos,build,paddock,length,lapTime,trackDistance,inside:(a,b)=>Math.abs(a-x)<108&&Math.abs(b-z)<144}
 })();
