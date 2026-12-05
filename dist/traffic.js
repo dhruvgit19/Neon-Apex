@@ -30,8 +30,8 @@ const StreetPhysics=(()=>{
  function advance(dt,model){for(const a of model.traffic){
   let speed=a.actual??a.v;
   const sample=t=>model.route({...a,t:a.t+t});
-  const lead=sample(.7+speed*.55),nextSpeed=Math.max(0,Math.min(a.v,speed+(hit(a,lead,a.kind)?-12:2.5)*dt));
-  const step=nextSpeed*dt,next=sample(step);if(hit(a,next,a.kind,.08)){a.actual=0;continue}
+  const lead=sample(.7+speed*.55),nextSpeed=Math.max(0,Math.min(a.v,speed+(!bodyFree(model,a,lead)?-15:3.5)*dt));
+  const step=nextSpeed*dt,next=sample(step);if(!bodyFree(model,a,next)){a.actual=0;continue}
   a.actual=nextSpeed;a.t+=step;put(a,next,a.kind);
  }}
  function bodyFree(model,o,p){
