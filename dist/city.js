@@ -36,6 +36,8 @@ const City=(()=>{
  }
  function equip(id){if(phase!=='city'||s.driven||s.aircraft)return;s.weapon=id??((s.weapon+1)%gear.length);sound('click');if(s.weapon)p.yaw=s.look;refresh(true);toast(gear[s.weapon])}
  const airArmed=()=>s.aircraft&&(s.aircraft.kind==='fighter'||Aviation.rotorcraft(s.aircraft));
+ let kits=3;
+ function bandage(){if(phase!=='city'||s.down||health>=100||!kits)return;kits--;health=Math.min(100,health+40);vitals();persist();toast('Field dressing applied',2)}
  let health=100,damageUntil=0,postcards=new Set();
  const scenic=['glasswater','beacon','gardens','observatory','quay'];
  function scenicStop(){return !s.aircraft&&!s.driven&&scenic.map(known).find(v=>distance(p,v)<14)}
@@ -45,6 +47,7 @@ const City=(()=>{
   persist();refresh(true);toast('Postcard · '+spot.name+' · +100 credits',3)
  }
  function vitals(){
+  const kit=$('#fieldKit');kit.textContent='Bandage · '+kits+' [K]';kit.disabled=health>=100||!kits;kit.onclick=bandage;
   $('#healthFill').style.width=health+'%';$('#healthValue').textContent=String(health);
   $('#vitals').classList.toggle('low',health<=30);
  }
@@ -62,7 +65,7 @@ const City=(()=>{
   $('#vitals').classList.add('hit');if(!health)downed(cause)
  }
  function recover(){
-  if(!s.down)return;const ward=known('medical');s.down=false;s.weapon=0;s.shot=null;health=100;bureau.reset();
+  if(!s.down)return;const ward=known('medical');s.down=false;s.weapon=0;s.shot=null;health=100;kits=3;bureau.reset();
   ImpactFX.clear?.();Object.assign(p,{x:ward.x,z:ward.z,lift:0,vy:0,vx:0,vz:0,yaw:Math.PI});s.look=p.yaw;
   $('#cityHud').inert=false;$('#app').classList.remove('downed');$('#aftermath').hidden=true;resumeCity();vitals();persist();toast('Discharged · full health',3)
  }
@@ -127,7 +130,7 @@ const City=(()=>{
   NeonAudio.street({kind:s.driven?.kind??0,traffic:near?(1-min/60)**2:0,trafficKind:near?.kind??0,passPan:pan(near),siren:cop?1-policeRange/140:0,sirenPan:pan(cop),heat:bureau.status().stars});
  }
  function restore(){const data=get('city-progress',{});if(!data||typeof data!=='object')return;
- postcards=new Set((Array.isArray(data.postcards)?data.postcards:[]).filter(id=>scenic.includes(id)));health=Number.isFinite(data.health)?clamp(data.health,0,100):100;s.cause=data.cause||'Emergency recovery';
+ kits=Number.isInteger(data.kits)?clamp(data.kits,0,3):3;postcards=new Set((Array.isArray(data.postcards)?data.postcards:[]).filter(id=>scenic.includes(id)));health=Number.isFinite(data.health)?clamp(data.health,0,100):100;s.cause=data.cause||'Emergency recovery';
  s.survey=!!data.survey;s.weapon=[0,1,2].includes(data.weapon)?data.weapon:0;
  if(Array.isArray(data.taken))for(const record of data.taken.slice(0,model.traffic.length+12)){if(!record||!model.types[record.kind]||!Number.isFinite(record.x)||!Number.isFinite(record.z))continue;
   const index=model.traffic.findIndex(a=>a.trafficId===record.id);if(record.id>=0&&index<0)continue;if(index>=0)model.traffic.splice(index,1);
@@ -146,7 +149,7 @@ const City=(()=>{
  Aviation.restore(data.airfleet);if(Number.isInteger(data.airSeat)&&Aviation.fleet[data.airSeat]){s.aircraft=Aviation.fleet[data.airSeat];s.driven=null;Object.assign(p,{x:s.aircraft.x,z:s.aircraft.z,lift:s.aircraft.y,yaw:s.aircraft.yaw});s.look=p.yaw}
  bureau.restore(data.heat);
  }
- function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
+ function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{kits,health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
  function toast(text,seconds=2.1){$('#cityToast').textContent=text;toastEnd=s.time+seconds}
  function clearInput(){pressed.clear();stick.x=stick.y=0;stickPointer=null;drag=null;$('#stick i').style.transform='';p.vx=p.vz=0}
  function enter(startId=null){close();audioStart();NeonAudio.scene('city');phase='city';page='city';$('#app').className='citygame';$('#hub').hidden=true;$('#cityHud').hidden=false;document.title='Neon Apex — Kuro Bay';$('#world').setAttribute('aria-label','Kuro Bay city in third person');clearInput();model.build();if(!ready){s.weapon=0;restore();ready=true}
@@ -196,7 +199,7 @@ const City=(()=>{
  if(p.lift===0&&v>.55){footclock+=v*dt;if(footclock>(run?1.85:1.36)){footclock=0;sound('step',run?.60:.40)}}NeonAudio.motion(0,0,0,false)}
  }
  function checkPlaces(){if(p.lift>4)return;const apron=p.x>=-504&&p.x< -288&&p.z< -345;if(apron&&!apronAlert&&!s.aircraft){apronAlert=true;const lit=Math.sin(s.time*.8)>.12;if(lit)bureau.report(2,'Apron beacon triggered');else toast('Airside · aircraft available',3)}if(!apron)apronAlert=false;let dirty=false;for(const v of places)if(distance(p,v)<8.2&&!discovered.has(v.id)){discovered.add(v.id);sound('discovery');toast('Discovered  /  '+v.name,3);dirty=true}
- if(health<100&&!bureau.status().stars&&distance(p,known('medical'))<6){health=100;vitals();persist();toast('Treated at Tidecross · full health',3)}
+ if((health<100||kits<3)&&!bureau.status().stars&&distance(p,known('medical'))<6){kits=3;health=100;vitals();persist();toast('Treated at Tidecross · full health',3)}
  const active=goal();if(active&&distance(p,active)<7){if(job){credits+=250;deliveries++;job=null;sound('finish');toast('Delivery complete  /  +250 credits',3.5)}else{sound('discovery',.6);toast('Arrived  /  '+active.name)}atlasTarget=null;dirty=true}if(dirty)persist()}
  function drawMap(canvas,full){const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,f=full?Math.min(w/1100,h/915):1.58,cx=full?-209:p.x,cz=full?0:p.z,xy=(x,z)=>[(x-cx)*f+w/2,(cz-z)*f+h/2],pt=(x,z,col,rad)=>{const [a,b]=xy(x,z);g.fillStyle=col;g.beginPath();g.arc(a,b,rad,0,Math.PI*2);g.fill()};g.fillStyle='#12232c';g.fillRect(0,0,w,h);let xedge=xy(303,0)[0];g.fillStyle='#17434f';g.fillRect(xedge,0,w-xedge,h);g.lineWidth=full?3.3:4.5;g.strokeStyle='#455962';g.beginPath();for(let n=-10;n<=4;n++){g.moveTo(...xy(n*72,-432));g.lineTo(...xy(n*72,432))}for(let n=-6;n<=6;n++){g.moveTo(...xy(-720,n*72));g.lineTo(...xy(302,n*72))}g.stroke();g.fillStyle='#2a514a';let garden=xy(-204,-85);g.fillRect(...garden,48*f,48*f);
  const rect=(x,z,width,depth,color)=>{const [a,b]=xy(x,z);g.fillStyle=color;g.fillRect(a,b,width*f,depth*f)};
@@ -232,8 +235,8 @@ const City=(()=>{
  modal.addEventListener('close',()=>{if(modalKind!=='atlas')modal.classList.remove('atlas')});
  $('#takePostcard').onclick=postcard;$('#revive').onclick=recover;$('#explore').onclick=launch;$('#equip').onclick=()=>equip();$('#talkNpc').onclick=talk;$('#fireTouch').onclick=fire;$('#atlasOpen').onclick=$('#radarButton').onclick=atlas;$('#cityPause').onclick=pauseCity;$('#useCar').onclick=accessCar;
  const changeView=()=>{if(s.aircraft){s.survey=!s.survey;refresh(true);persist()}};$('#viewFlight').onclick=changeView;
- const actionable=['b','v','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' ','q','r','e','f','m','p','escape','h','1','2','3','t','j'];
- addEventListener('keydown',e=>{if(page!=='city'||s.down)return;const k=e.key.toLowerCase();if(modal.open){if(k==='m'&&!e.repeat&&modalKind==='atlas'){e.preventDefault();resumeCity()}return}if(!actionable.includes(k))return;e.preventDefault();if(!e.repeat){if(['1','2','3'].includes(k)){equip(Number(k)-1);return}if(k==='b'){postcard();return}if(k==='v'){changeView();return}if(k==='j'){fire();return}if(k==='t'){talk();return}if(k==='m'){atlas();return}if(k==='p'||k==='escape'){pauseCity();return}if(k==='e'||k==='f'){accessCar();return}if(k==='h'&&s.driven)sound('horn');if(k===' '&&!s.driven)jump()}pressed.add(k)});
+ const actionable=['k','b','v','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' ','q','r','e','f','m','p','escape','h','1','2','3','t','j'];
+ addEventListener('keydown',e=>{if(page!=='city'||s.down)return;const k=e.key.toLowerCase();if(modal.open){if(k==='m'&&!e.repeat&&modalKind==='atlas'){e.preventDefault();resumeCity()}return}if(!actionable.includes(k))return;e.preventDefault();if(!e.repeat){if(['1','2','3'].includes(k)){equip(Number(k)-1);return}if(k==='k'){bandage();return}if(k==='b'){postcard();return}if(k==='v'){changeView();return}if(k==='j'){fire();return}if(k==='t'){talk();return}if(k==='m'){atlas();return}if(k==='p'||k==='escape'){pauseCity();return}if(k==='e'||k==='f'){accessCar();return}if(k==='h'&&s.driven)sound('horn');if(k===' '&&!s.driven)jump()}pressed.add(k)});
  addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));const world=$('#world');world.addEventListener('pointerdown',e=>{if(page!=='city'||phase!=='city')return;world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0}});world.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);s.look-=(e.clientX-drag.x)*.006;s.pitch=clamp(s.pitch+(e.clientY-drag.y)*.004,-.22,.9);drag.x=e.clientX;drag.y=e.clientY;lookLock=1.3});
  world.addEventListener('pointerup',e=>{if(drag&&drag.moved<6&&e.button===0&&(s.weapon||airArmed())&&e.pointerType!=='touch')fire()});world.addEventListener('lostpointercapture',()=>{drag=null});
  const joy=$('#stick');function joystick(e){const rect=joy.getBoundingClientRect(),dx=(e.clientX-rect.left-rect.width/2)/(rect.width*.38),dy=(e.clientY-rect.top-rect.height/2)/(rect.height*.38),len=Math.max(1,Math.hypot(dx,dy));stick.x=dx/len;stick.y=dy/len;joy.querySelector('i').style.transform='translate('+stick.x*22+'px,'+stick.y*22+'px)'}

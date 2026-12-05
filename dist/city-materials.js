@@ -9,7 +9,7 @@ const CityMaterials=(()=>{
  function atlas(){const a=document.createElement('canvas');a.width=1024;a.height=512;const g=a.getContext('2d');signs.forEach(([name,jp,sub,ink,bg],i)=>{
  const x=i%2*512,y=Math.floor(i/2)*128;g.save();g.translate(x,y);g.fillStyle=bg;g.fillRect(0,0,512,128);g.fillStyle=ink;g.fillRect(7,8,6,111);g.font='900 italic 48px Arial';g.fillText(name,22,69,355);g.font='bold 13px monospace';g.fillText(sub,24,100);g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(395,14,98,97);g.font='bold 33px sans-serif';g.fillText(jp,410,77,70);for(let k=0;k<9;k++)g.fillRect(267+k*10,91,3+(k%3),13);g.fillStyle='rgba(3,10,19,.17)';for(let k=0;k<128;k+=4)g.fillRect(0,k,512,1);g.restore()});return a}
  const vertex=`attribute vec3 p,c;attribute float surface;attribute vec2 uv;uniform vec3 org,ax,ay,az,eye,rgt,up,fwd;uniform vec2 lens;varying vec3 col,wp;varying vec2 st;varying float depth,mat;
- void main(){wp=org+ax*p.x+ay*p.y+az*p.z;vec3 v=wp-eye;float z=dot(v,fwd);gl_Position=vec4(dot(v,rgt)*lens.x,dot(v,up)*lens.y,z*1.00014-.32,z);col=c;depth=z;mat=surface;st=uv;}`;
+ void main(){wp=org+ax*p.x+ay*p.y+az*p.z;vec3 v=wp-eye;float z=dot(v,fwd);gl_Position=vec4(dot(v,rgt)*lens.x,dot(v,up)*lens.y,z*1.0004-mix(.32,2.0,smoothstep(8.,55.,eye.y)),z);col=c;depth=z;mat=surface;st=uv;}`;
  const fragment=`precision highp float;varying vec3 col,wp;varying vec2 st;varying float depth,mat;uniform sampler2D posters,heights;uniform float city,tick;uniform vec3 eye;
  float cover(vec3 p,float stepLen){vec2 lookup=(p.xz+vec2(-.64,.77)*stepLen+vec2(512.))/1024.;float height=texture2D(heights,clamp(lookup,0.,1.)).r*160.;return smoothstep(-1.8,1.4,height-p.y-stepLen*.51);}
  float hash(vec2 p){return fract(sin(dot(p,vec2(21.731,75.349)))*4375.645);}
@@ -29,7 +29,7 @@ const CityMaterials=(()=>{
  else if(mat>9.5){float id=floor(mat-10.+.1);vec2 p=(vec2(mod(id,2.),floor(id/2.))+clamp(st,vec2(.002),vec2(.998)))/vec2(2.,4.);c=texture2D(posters,p).rgb*1.18;}
  if(mat<9.5&&abs(mat-3.)>.1&&mat<6.5){
  float shade=max(max(cover(wp,3.)*.86,cover(wp,11.)*.86),max(cover(wp,27.)*.80,cover(wp,53.)*.72));
- float nearby=exp(-max(0.,depth)*.005);c*=mix(vec3(1.12,1.045,.99),vec3(.74,.80,.90),shade*nearby);
+ c=mix(col+(mat>.5&&mat<2.5?vec3(.07,.075,.08):vec3(0.)),c,1.-smoothstep(40.,190.,depth));float nearby=exp(-max(0.,depth)*.005);c*=mix(vec3(1.12,1.045,.99),vec3(.74,.80,.90),shade*nearby);
  if(mat<.5)c+=vec3(.019,.024,.034)*(1.-shade)*nearby;
  }
  float haze=1.-exp(-max(depth,0.)*mix(.0032,.00092,smoothstep(5.,95.,eye.y)));vec3 air=mix(vec3(.18,.235,.34),vec3(.28,.24,.35),clamp(wp.y*.005,0.,1.));gl_FragColor=vec4(mix(c,air,min(.94,haze)),1.);}`;

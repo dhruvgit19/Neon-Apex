@@ -40,12 +40,24 @@ const CityModel=(()=>{
   if(style===1){for(let y=11;y<h-3;y+=9.4)box(m,x,y,z,w*.95,.38,d*.95,C('#8299a1'))}
   box(m,x,h,z,w*.97,.65,d*.97,mult(c,1.4));const cap=4+rand()*6;box(m,x,h+.65,z,w*.68,cap,d*.63,c,1);
   const roof=h+.65+cap;
+  solid(x,z,w*.68,d*.63,roof);
+  const pad=(x===-35&&z===50)||(w===43&&Math.round(z)%144===45);
+  if(pad){
+   const deck=roof+1;
+   box(m,x,roof,z,15,1,15,palette.dark);solid(x,z,15,15,deck);
+   for(const side of [-1,1]){
+    box(m,x+side*6.7,deck,z,.25,.06,13.6,palette.gold);
+    box(m,x,deck,z+side*6.7,13.6,.06,.25,palette.gold);
+    box(m,x+side*1.8,deck,z,.75,.08,6,palette.white);
+   }
+   box(m,x,deck,z,3.6,.08,.75,palette.white);
+  } else
   if(style===0){for(let i=0;i<3;i++){const xx=x+(i-1)*w*.17;box(m,xx,roof,z,2.1,.7,3.2,palette.steel);for(let k=0;k<3;k++)box(m,xx,roof+.71,z+(k-1)*.75,1.65,.045,.32,palette.dark)}}
   else if(style===1){ringMesh(m,x,roof,z,w*.21,d*.20,w*.19,d*.18,1.5,c,12);ringMesh(m,x,roof+1.52,z,w*.18,d*.17,w*.17,d*.16,.16,palette.gold,12)}
   else if(style===2){for(let j=0;j<3;j++)box(m,x,roof+.08,z+(j-1)*d*.145,w*.45,.15,d*.11,C('#456078'))}
   else{box(m,x,roof,z,w*.41,1.2,d*.31,palette.steel);box(m,x,roof+1.21,z,w*.29,.09,d*.23,palette.dark)}
 
-  if(h>59){box(m,x,h+4,z,.36,10,.36,palette.steel);box(m,x,h+14,z,.42,.52,.42,palette.gold,3)}
+  if(!pad&&h>59){box(m,x,h+4,z,.36,10,.36,palette.steel);box(m,x,h+14,z,.42,.52,.42,palette.gold,3)}
   if(sign!==null){
    // Shop thresholds, display shelves and recessed double doors give street-level scale.
    const front=z-d/2-.045,entry=x-w*.23;
@@ -187,7 +199,7 @@ const CityModel=(()=>{
 
  if(air)R.draw(coastMesh);
  for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
-  const far=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78)>(R.accelerated?155:90);
+  const range=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78);const far=c.far=range>(R.accelerated?155:90)+(c.far?-12:12);
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
  const radar=GarrisonArt.radarPose;if(visible(radar.x,radar.z,10,radar.y))object(radarMesh,radar.x,radar.y,radar.z,state.time*.55);
 

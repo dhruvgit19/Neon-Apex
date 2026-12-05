@@ -27,6 +27,17 @@ const Aviation=(()=>{
   const boundary=x< -717||x>301||z< -429||z>429;
   if(boundary){a.yaw=Math.atan2(-100-a.x,-a.z);a.v*=.85;a.power*=.85;return 'boundary'}
   const samples=[[0,0],[0,heli?3:5],[heli?2.4:5.4,0],[heli?-2.4:-5.4,0]],cs=Math.cos(a.yaw),sn=Math.sin(a.yaw);
+  if(heli){
+   let roof=0;
+   for(const o of model.obstacles){
+    if(Math.abs(x-o.x)<o.w+2.5&&Math.abs(z-o.z)<o.d+2.5)roof=Math.max(roof,o.h);
+   }
+   if(roof>0 && y<roof+.12){
+    if(a.y>=roof+.10){a.x=x;a.z=z;a.y=roof+.12;a.vy=0;a.bank=a.pitch=0;a.spin+=dt*29;return}
+    if(a.v>12)return 'crash';
+    a.v=a.power=0;a.y=Math.max(a.y,y);a.spin+=dt*29;return
+   }
+  }
   if(samples.some(([dx,dz])=>model.sight(x+dx*cs+dz*sn,z-dx*sn+dz*cs,y+1))){if(a.v>12||a.y>1)return 'crash';a.v=0;a.power=0;return}
   if(!y&&a.y>0&&a.vy< -10)return 'crash';
   a.x=x;a.z=z;a.y=y;if(!y)a.vy=0;a.spin+=dt*(heli?29:14);

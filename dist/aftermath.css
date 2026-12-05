@@ -37,3 +37,6 @@
 @media(max-width:600px){#vitals{top:60px;width:141px;font-size:10px;padding:6px 7px}
  #heatBar:not([hidden])~#flightDeck:not([hidden]),#flightDeck:not([hidden]):has(~#heatBar:not([hidden])){top:112px}}
 @media(prefers-reduced-motion:reduce){#aftermath,#aftermath .after-card{animation:none}#app.downed #world,#healthFill{transition:none}}
+
+#fieldKit{pointer-events:auto;background:#18242c;color:#d9eee4;border:1px solid #47645a;border-radius:4px;padding:5px;white-space:nowrap}#fieldKit:disabled{opacity:.55}
+#fieldKit{grid-column:1/-1}
