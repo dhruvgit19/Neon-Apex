@@ -18,7 +18,7 @@ const StreetPhysics=(()=>{
  const key=(x,z)=>(x+128)*512+z+128;
  function put(o,p,kind){const h=hull(p,kind),k=key(Math.floor(h.x/size),Math.floor(h.z/size));remove(o);let bucket=buckets.get(k);if(!bucket)buckets.set(k,bucket=new Map());bucket.set(o,h);entries.set(o,k)}
  function remove(o){const k=entries.get(o);if(k===undefined)return;const bucket=buckets.get(k);bucket.delete(o);if(!bucket.size)buckets.delete(k);entries.delete(o)}
- function hit(o,p,kind,margin=0){const a=hull(p,kind);a.d+=margin;a.r+=margin;const x=Math.floor(p.x/size),z=Math.floor(p.z/size);
+ function hit(o,p,kind,margin=0,a=hull(p,kind)){a.d+=margin;a.r+=margin;const x=Math.floor(p.x/size),z=Math.floor(p.z/size);
   for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){const near=buckets.get(key(i,j));if(near)for(const [other,b] of near)if(other!==o&&overlaps(a,b))return other}
   return null;
  }
@@ -27,10 +27,13 @@ const StreetPhysics=(()=>{
   if(!car&&!airborne)put(player,player,-1);
   for(const a of model.traffic)put(a,model.route(a),a.kind);
  }
- function advance(dt,model){for(const a of model.traffic){
+ function advance(dt,model,accident){for(const a of model.traffic){
   let speed=a.actual??a.v;
-  const sample=t=>model.route({...a,t:a.t+t});
-  const lead=sample(.7+speed*.55),nextSpeed=Math.max(0,Math.min(a.v,speed+(!bodyFree(model,a,lead)?-15:3.5)*dt));
+  const sample=t=>model.route(a,t);
+  const lead=sample(.7+speed*.55);
+  const caution=accident&&(lead.x-accident.x)**2+(lead.z-accident.z)**2<144;
+  const target=caution?Math.min(a.v,2):a.v;
+  const nextSpeed=Math.max(0,Math.min(a.v,speed+(!bodyFree(model,a,lead)||speed>target?-15:3.5)*dt));
   const step=nextSpeed*dt,next=sample(step);if(!bodyFree(model,a,next)){a.actual=0;continue}
   a.actual=nextSpeed;a.t+=step;put(a,next,a.kind);
  }}
@@ -38,8 +41,8 @@ const StreetPhysics=(()=>{
   const h=hull(p,o.kind),limit=h.r+1;
   if(p.x-h.r< -719||p.x+h.r>303||p.z-h.r< -431||p.z+h.r>431)return false;
   for(const b of model.nearbyObstacles(p.x,p.z,limit)){if(Math.abs(b.x-p.x)>b.w+limit||Math.abs(b.z-p.z)>b.d+limit)continue;
-   if(overlaps(h,{x:b.x,z:b.z,c:1,s:0,w:b.w,d:b.d,r:Math.hypot(b.w,b.d)}))return false}
-  return !hit(o,p,o.kind);
+   if(overlaps(h,b))return false}
+  return !hit(o,p,o.kind,0,h);
  }
  function seed(model){entries.clear();buckets.clear();for(const o of model.parked)put(o,o,o.kind);
   for(const a of model.traffic){let p=model.route(a);for(let i=0;i<90&&hit(a,p,a.kind,1);i++){a.t+=3.7;p=model.route(a)}put(a,p,a.kind)}

@@ -4,10 +4,55 @@ const City=(()=>{
  const p=s.player,pressed=new Set(),stick={x:0,y:0},touch=matchMedia('(pointer:coarse)').matches;
  let atlasTarget=null,job=null,discovered=new Set(),credits=0,deliveries=0,uiTime=0,saving=0,footclock=0,impactTime=0,toastEnd=0,nearest=null,ready=false,drag=null,stickPointer=null,lookLock=0,qualityTime=0,slow=0;
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),sound=(name,n=1)=>NeonAudio.effect(name,n);
- const known=id=>places.find(v=>v.id===id),goal=()=>job?known(job):known(atlasTarget);
+ let story='new';
+ const underway=()=>['delivery','pursuit','home'].includes(story);
+ function storyGoal(){
+  if(story==='delivery')return Lantern.drop;
+  if(story==='home')return Lantern.home;
+  if(story==='pursuit')return AirportArt.stations.reduce((a,b)=>distance(p,a)<distance(p,b)?a:b);
+  return null;
+ }
+ function wardPanel(tag,title,line,actions){
+  phase='city-chat';clearInput();NeonAudio.motion(0,0,0,false);
+  panel('ward','<div class="eyebrow"><b></b>'+tag+'</div><h2>'+title+'</h2><p>'+line+'</p>',actions);
+ }
+ function wardDoor(){
+  if(s.aircraft||p.lift>1)return null;
+  if(s.driven)return distance(p,Lantern.garage)<8&&Math.abs(s.driven.v)<1?Lantern.garage:null;
+  return [Lantern.contact,Lantern.shop,Lantern.garage,Lantern.home].find(v=>distance(p,v)<3.8);
+ }
+ function wardUse(){
+  const door=wardDoor();if(!door||phase!=='city')return;
+  const back=['Back to the street',resumeCity];
+  if(door===Lantern.contact){
+   if(story==='done'){wardPanel('YORU NIGHT MARKET','Mika','“They played the broadcast at dawn. Half the market stopped to listen. You made that happen.”',[back]);return}
+   if(underway()){wardPanel('YORU NIGHT MARKET','Mika',Lantern.lines[story],[back]);return}
+   if(job||bureau.status().stars){toast(job?'Finish or cancel your courier run first.':'Lose the patrols before meeting Mika.');return}
+   wardPanel('LANTERN WARD · STORY','Last Light',story==='failed'?'“You made it back. I kept a second copy. Ready for another run?”':'Mika slides a cassette across the stall. “The city is closing our pirate station. Take our last recording to the van at East Quay. I left a car by the market.”',[
+    [story==='failed'?'Retry delivery':'Accept delivery · ₡600',()=>{story='delivery';atlasTarget=null;persist();resumeCity();sound('greet',.65)}],back]);return
+  }
+  if(door===Lantern.home){
+   if(bureau.status().stars){toast('Lose the patrols before going home.');return}
+   if(story==='home'){story='done';credits+=600;persist();sound('finish',.65);
+    wardPanel('MISSION COMPLETE · LANTERN WARD','Last Light','The radio on your kitchen shelf crackles to life. Mika’s voice comes through. “Kuro Bay, this one is yours.”<br><strong>₡600 received</strong>',[['Continue exploring',resumeCity]]);return}
+   wardPanel('LANTERN APARTMENTS','Your apartment','A kettle, a spare mattress, and a radio tuned to Mika’s station.',[['Rest and save',()=>{health=100;vitals();persist();resumeCity();toast('Rested · progress saved')}],back]);return
+  }
+  if(door===Lantern.shop){
+   wardPanel('LANTERN WARD','Corner Pantry','The night clerk keeps soup warm for the market crews. A bowl restores 30 health.',[['Buy soup · ₡15',()=>{resumeCity();if(health>=100||credits<15){toast(health>=100?'Already at full health':'You need ₡15');return}health=Math.min(100,health+30);credits-=15;vitals();persist();toast('Hot soup · health restored')}],back]);return
+  }
+  wardPanel('LANTERN MOTOR WORKS','Service bay',s.driven?'The mechanic can park this vehicle here. Its position is saved for your next session.':'Bring a vehicle to the forecourt and stop here to store it.',s.driven?[['Park vehicle',()=>{resumeCity();accessCar();if(!s.driven){persist();toast('Vehicle parked at Lantern Motor Works')}}],back]:[back]);
+ }
+ function storyTick(){
+  if(story==='delivery'&&s.driven&&distance(p,Lantern.drop)<9&&Math.abs(s.driven.v)<2){
+   story='pursuit';bureau.report(4,'Witness report at East Quay');persist();
+   wardPanel('EAST QUAY · DISPATCH','A witness calls it in','The van doors shut on the recording. Across the road a dockworker reads your plate into a phone. Mika cuts in over the radio. “Keep moving. Azure Quay station is around the corner.”',[['Start escape',resumeCity]]);
+  }else if(story==='pursuit'&&!bureau.status().stars){story='home';persist();toast('Mika · “You lost them. Come home.”',4)}
+ }
+ function failStory(){if(underway()){story='failed';atlasTarget='mika'}}
+ const known=id=>places.find(v=>v.id===id),goal=()=>storyGoal()||(job?known(job):known(atlasTarget));
  const gear=['Unarmed','Pulse sidearm','Arc stunner'];
  const bureau=createBureau(s,toast,()=>{
-  const fine=Math.min(credits,100);credits-=fine;
+  failStory();const fine=Math.min(credits,100);credits-=fine;
   if(s.aircraft){Aviation.reset(s.aircraft);s.aircraft=null;NeonAudio.flight(null,0,0)}if(s.driven)s.driven.v=0;s.driven=null;
   Object.assign(p,{x:-8.9,z:-.4,yaw:.13,lift:0,vy:0,vx:0,vz:0});
   s.look=.13;s.weapon=0;clearInput();persist();toast('Detained · released in Lantern Ward'+(fine?' · ₡'+fine+' fine':''),4);
@@ -21,7 +66,7 @@ const City=(()=>{
   return best;
  }
  function talk(){
-  if(phase!=='city'||s.driven||s.aircraft)return;const npc=nearbyLocal();if(!npc){toast('Approach a pedestrian to talk');return}
+  if(phase!=='city'||s.driven||s.aircraft)return;if(wardDoor()===Lantern.contact){wardUse();return}const npc=nearbyLocal();if(!npc){toast('Approach a pedestrian to talk');return}
   if(bureau.status().stars){npc.panic=8;toast('“Please, stay away!”');return}
   npc.chat=3.5;sound('greet');const tips=[
    ['Mika','The vendors at Yoru Market stay open all night.','market'],
@@ -52,7 +97,7 @@ const City=(()=>{
   $('#vitals').classList.toggle('low',health<=30);
  }
  function downed(cause){
-  race=null;health=0;s.down=true;phase='city-down';s.cause=cause;clearInput();NeonAudio.flight(null);NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');
+  failStory();race=null;health=0;s.down=true;phase='city-down';s.cause=cause;clearInput();NeonAudio.flight(null);NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');
   if(s.aircraft){const craft=s.aircraft;s.aircraft=null;Aviation.reset(craft)}
   if(s.driven){s.driven.v=0;s.driven=null}p.lift=0;p.anim=0;p.vy=0;
   $('#app').classList.add('downed');$('#cityHud').inert=true;$('#afterCause').textContent=cause+' · Tidecross Medical Center';$('#aftermath').hidden=false;$('#revive').focus();
@@ -130,6 +175,7 @@ const City=(()=>{
   NeonAudio.street({kind:s.driven?.kind??0,traffic:near?(1-min/60)**2:0,trafficKind:near?.kind??0,passPan:pan(near),siren:cop?1-policeRange/140:0,sirenPan:pan(cop),heat:bureau.status().stars});
  }
  function restore(){const data=get('city-progress',{});if(!data||typeof data!=='object')return;
+ story=Lantern.stages.includes(data.story)?data.story:"new";
  kits=Number.isInteger(data.kits)?clamp(data.kits,0,3):3;postcards=new Set((Array.isArray(data.postcards)?data.postcards:[]).filter(id=>scenic.includes(id)));health=Number.isFinite(data.health)?clamp(data.health,0,100):100;s.cause=data.cause||'Emergency recovery';
  s.survey=!!data.survey;s.weapon=[0,1,2].includes(data.weapon)?data.weapon:0;
  if(Array.isArray(data.taken))for(const record of data.taken.slice(0,model.traffic.length+12)){if(!record||!model.types[record.kind]||!Number.isFinite(record.x)||!Number.isFinite(record.z))continue;
@@ -150,12 +196,12 @@ const City=(()=>{
  Aviation.restore(data.airfleet);if(Number.isInteger(data.airSeat)&&Aviation.fleet[data.airSeat]){s.aircraft=Aviation.fleet[data.airSeat];s.driven=null;Object.assign(p,{x:s.aircraft.x,z:s.aircraft.z,lift:s.aircraft.y,yaw:s.aircraft.yaw});s.look=p.yaw}
  bureau.restore(data.heat);
  }
- function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{kits,health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
+ function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{story,kits,health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
  function toast(text,seconds=2.1){$('#cityToast').textContent=text;toastEnd=s.time+seconds}
  function clearInput(){pressed.clear();stick.x=stick.y=0;stickPointer=null;drag=null;$('#stick i').style.transform='';p.vx=p.vz=0}
  function enter(startId=null){close();audioStart();NeonAudio.scene('city');phase='city';page='city';$('#app').className='citygame';$('#hub').hidden=true;$('#cityHud').hidden=false;document.title='Neon Apex — Kuro Bay';$('#world').setAttribute('aria-label','Kuro Bay city in third person');clearInput();model.build();if(!ready){s.weapon=0;restore();ready=true}
  if(health===0){downed(s.cause);return}vitals();
- if(startId&&!bureau.status().stars){const dest=known(startId);if(dest){if(s.aircraft){Aviation.reset(s.aircraft);s.aircraft=null;NeonAudio.flight(null,0,0)}if(s.driven)s.driven.v=0;s.driven=null;p.x=dest.x;p.z=dest.id==='circuit'?Circuit.z+102:dest.z;p.lift=p.vy=0;s.look=p.yaw=['airport','circuit'].includes(dest.id)?Math.PI:.13}}
+ if(startId&&!underway()&&!bureau.status().stars){const dest=known(startId);if(dest){if(s.aircraft){Aviation.reset(s.aircraft);s.aircraft=null;NeonAudio.flight(null,0,0)}if(s.driven)s.driven.v=0;s.driven=null;p.x=dest.x;p.z=dest.id==='circuit'?Circuit.z+102:dest.z;p.lift=p.vy=0;s.look=p.yaw=['airport','circuit'].includes(dest.id)?Math.PI:.13}}
  lastFrame=performance.now();uiTime=0;toast('KURO BAY  /  FREE ROAM');refresh(true);model.render(s)}
  function leave(){NeonAudio.flight(null,0,0);persist();clearInput();close();title()}
  function resumeCity(){if(s.down)return;close();phase='city';clearInput();lastFrame=performance.now();audioStart();NeonAudio.scene('city');refresh(true)}
@@ -170,7 +216,7 @@ const City=(()=>{
   }else{if(bureau.status().stars===0)bureau.report(2,'Unauthorized aircraft');s.aircraft=craft;s.weapon=0;Object.assign(p,{x:craft.x,z:craft.z,lift:craft.y,yaw:craft.yaw});s.look=craft.yaw;toast(!Aviation.rotorcraft(craft)?'Throttle up, then hold climb above 70 km/h':'Hold climb to lift off',5)}
   clearInput();persist();refresh(true);return
  }
- if(s.driven){const car=s.driven;if(Math.abs(car.v)>5){toast('Slow down to exit');return}let out=null;for(let [dx,dz] of [[2,0],[-2,0],[0,-3.5],[0,3.5]]){let x=car.x+Math.cos(car.yaw)*dx+Math.sin(car.yaw)*dz,z=car.z-Math.sin(car.yaw)*dx+Math.cos(car.yaw)*dz;if(model.free(x,z,.43)){out={x,z};break}}if(!out){toast('Move away from the wall to exit');return}
+ if(s.driven){const car=s.driven;if(Math.abs(car.v)>5){toast('Slow down to exit');return}let out=null;for(let [dx,dz] of [[2,0],[-2,0],[0,-3.5],[0,3.5]]){let x=car.x+Math.cos(car.yaw)*dx+Math.sin(car.yaw)*dz,z=car.z-Math.sin(car.yaw)*dx+Math.cos(car.yaw)*dz;if(model.free(x,z,.49)&&!StreetPhysics.hit(p,{x,z,yaw:car.yaw},-1)&&!model.people.some(a=>distance(model.route(a),{x,z})<.84)){out={x,z};break}}if(!out){toast('Move away from the wall to exit');return}
  car.v=0;p.x=out.x;p.z=out.z;p.yaw=car.yaw;s.driven=null;p.lift=p.vy=0;sound('exit');toast('On foot');}
  else{const pick=candidate();if(!pick){toast('Approach a vehicle');return}
    if(pick.source==='parked'){nearest=pick.car;if(nearest.kind===6&&!nearest.claimed){nearest.claimed=true;bureau.report(2,'Armored vehicle taken')}}else{
@@ -190,7 +236,7 @@ const City=(()=>{
   s.viewBlend=(s.viewBlend||0)+((s.survey?1:0)-(s.viewBlend||0))*(1-Math.exp(-dt*4));NeonAudio.flight(Aviation.rotorcraft(a)?'heli':'jet',a.power,a.v/63);return
  }
  if(s.driven){const c=s.driven,params=model.types[c.kind];const braking=pressed.has(' ');if(forward)c.v+=forward*dt*(forward<0&&c.v>0?params.acc*2.8:params.acc);else c.v*=Math.exp(-dt*params.drag);if(braking)c.v*=Math.exp(-dt*params.brake);c.v=clamp(c.v,-9,params.max);if(Math.abs(c.v)<.1&&!forward)c.v=0;
- const oldYaw=c.yaw;c.yaw+=c.kind===6?side*.92*dt:side*params.turn*Math.min(1,Math.abs(c.v)/5)*Math.sign(c.v)*dt*(braking?1.2:1);const nx=c.x+Math.sin(c.yaw)*c.v*dt,nz=c.z+Math.cos(c.yaw)*c.v*dt;if(!StreetPhysics.bodyFree(model,c,{x:nx,z:nz,yaw:c.yaw})){c.yaw=oldYaw;if(Math.abs(c.v)>4&&impactTime<0){if(Math.abs(c.v)>10){hurt((Math.abs(c.v)-7)*1.55,'Vehicle collision');if(s.down)return}sound('impact',.60);impactTime=.8}c.v*=-.21}else{c.x=nx;c.z=nz;StreetPhysics.put(c,c,c.kind)}p.x=c.x;p.z=c.z;p.yaw=c.yaw;
+ const oldYaw=c.yaw;c.yaw+=c.kind===6?side*.92*dt:side*params.turn*Math.min(1,Math.abs(c.v)/5)*Math.sign(c.v)*dt*(braking?1.2:1);const nx=c.x+Math.sin(c.yaw)*c.v*dt,nz=c.z+Math.cos(c.yaw)*c.v*dt;if(!StreetPhysics.bodyFree(model,c,{x:nx,z:nz,yaw:c.yaw})){c.yaw=oldYaw;if(Math.abs(c.v)>4&&impactTime<0){if(Math.abs(c.v)>10){hurt((Math.abs(c.v)-7)*1.55,'Vehicle collision');if(s.down)return}s.crash={x:c.x,z:c.z};s.crashUntil=s.time+3;sound('impact',.60);impactTime=.8}c.v*=-.21}else{c.x=nx;c.z=nz;StreetPhysics.put(c,c,c.kind)}p.x=c.x;p.z=c.z;p.yaw=c.yaw;
  if(Math.abs(c.v)>6&&impactTime<0){for(const a of model.people){if(a.stun>0||Math.hypot(a.cx-p.x,a.cz-p.z)>45)continue;if(distance(p,model.route(a))<1.26){hitPerson(a,model.route(a),false,Math.abs(c.v)*3);a.stun=Math.max(5,a.stun);bureau.report(2,'Reckless driving');impactTime=1.2;c.v*=.64;sound('impact');break}}}
  if(!drag&&lookLock===0)s.look+=angle(s.look,c.yaw)*(1-Math.exp(-dt*3.6));NeonAudio.motion(Math.abs(c.v)/params.max,braking&&Math.abs(c.v)>4?.45:0,0,true)}
  else{const strength=Math.min(1,Math.hypot(side,forward)),run=pressed.has('shift'),speed=run?8.0:3.65;if(strength){let h=Math.hypot(side,forward);side/=h;forward/=h}
@@ -238,7 +284,7 @@ const City=(()=>{
  };
  function checkPlaces(){$('#metroRide').hidden=!stationHere();if(p.lift>4)return;const apron=p.x>=-504&&p.x< -288&&p.z< -345;if(apron&&!apronAlert&&!s.aircraft){apronAlert=true;const lit=Math.sin(s.time*.8)>.12;if(lit)bureau.report(2,'Apron beacon triggered');else toast('Airside · aircraft available',3)}if(!apron)apronAlert=false;let dirty=false;for(const v of places)if(distance(p,v)<8.2&&!discovered.has(v.id)){discovered.add(v.id);sound('discovery');toast('Discovered  /  '+v.name,3);dirty=true}
  if((health<100||kits<3)&&!bureau.status().stars&&distance(p,known('medical'))<6){kits=3;health=100;vitals();persist();toast('Treated at Tidecross · full health',3)}
- const active=goal();if(active&&distance(p,active)<7){if(job){credits+=250;deliveries++;job=null;sound('finish');toast('Delivery complete  /  +250 credits',3.5)}else{sound('discovery',.6);toast('Arrived  /  '+active.name)}atlasTarget=null;dirty=true}if(dirty)persist()}
+ const active=goal();if(!underway()&&active&&distance(p,active)<7){if(job){credits+=250;deliveries++;job=null;sound('finish');toast('Delivery complete  /  +250 credits',3.5)}else{sound('discovery',.6);toast('Arrived  /  '+active.name)}atlasTarget=null;dirty=true}if(dirty)persist()}
  function drawMap(canvas,full){const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,f=full?Math.min(w/1100,h/915):1.58,cx=full?-209:p.x,cz=full?0:p.z,xy=(x,z)=>[(x-cx)*f+w/2,(cz-z)*f+h/2],pt=(x,z,col,rad)=>{const [a,b]=xy(x,z);g.fillStyle=col;g.beginPath();g.arc(a,b,rad,0,Math.PI*2);g.fill()};g.fillStyle='#12232c';g.fillRect(0,0,w,h);let xedge=xy(303,0)[0];g.fillStyle='#17434f';g.fillRect(xedge,0,w-xedge,h);g.lineWidth=full?3.3:4.5;g.strokeStyle='#455962';g.beginPath();for(let n=-10;n<=4;n++){g.moveTo(...xy(n*72,-432));g.lineTo(...xy(n*72,432))}for(let n=-6;n<=6;n++){g.moveTo(...xy(-720,n*72));g.lineTo(...xy(302,n*72))}g.stroke();g.fillStyle='#2a514a';let garden=xy(-204,-85);g.fillRect(...garden,48*f,48*f);
  const rect=(x,z,width,depth,color)=>{const [a,b]=xy(x,z);g.fillStyle=color;g.fillRect(a,b,width*f,depth*f)};
  rect(72,432,216,144,'#354a47');rect(80,413,198,18,'#7c8982');rect(134,383,19,94,'#5c6c65');rect(-503,-288,215,143,'#364d53');rect(-501,-392,211,23,'#75878a');rect(-404,-302,78,41,'#67958c');for(const a of Aviation.fleet)pt(a.x,a.z,'#a7ffe2',full?2.8:4);
@@ -259,24 +305,30 @@ const City=(()=>{
  else if(!s.driven&&p.x>75&&p.z>=275&&p.z<315){$('#cityGoal').textContent='Motor pool ahead · flight deck beyond'}
  else if(p.x< -315&&p.x> -410&&p.z< -284&&p.z> -347&&!s.driven){$('#cityGoal').textContent=p.z>-303?'Departures · main entrance':p.z>-333?'Concourse · gates straight ahead':Math.sin(s.time*.8)>.12?'Apron beacon · scanning':'Apron beacon · clear'}}
  function updateActions(){
+  const door=wardDoor(),button=$('#wardAction');button.hidden=!door;
+  if(door)button.textContent=(touch?'':'T · ')+(door===Lantern.contact?'Meet Mika':door.name);
+  const brief=$('#storyBrief');brief.hidden=story==='done'||(!underway()&&distance(p,Lantern.contact)>90&&story!=='failed');
+  if(!brief.hidden)brief.querySelector('span').textContent=story==='delivery'&&!s.driven?'Pick up a road vehicle, then drive to East Quay.':Lantern.lines[story];
+
   if(s.time>damageUntil)$('#vitals').classList.remove('hit');const spot=scenicStop();$('#takePostcard').hidden=!spot||postcards.has(spot.id);const h=bureau.status();$('#heatBar').hidden=!h.stars;$('#heatStars').textContent='★'.repeat(h.stars)+'☆'.repeat(5-h.stars);
   $('#heatLabel').textContent=h.capture>.2?'DETAINING  '+Math.round(h.capture/4*100)+'%':h.search?'SEARCHING  '+h.remaining+'s':'IN PURSUIT';
   $('#app').classList.toggle('armed',Boolean(s.weapon&&!s.driven));$('#crosshair').hidden=!s.weapon||!!s.driven;
   $('#equip').hidden=!!s.driven;$('#equip').textContent=gear[s.weapon];$('#equip').title='Cycle equipment (1–3)';
   $('#fireTouch').textContent='Fire';$('#fireTouch').hidden=!touch||!s.weapon||!!s.driven;
-  closestLocal=!s.aircraft&&!s.driven&&nearbyLocal();$('#talkNpc').hidden=!closestLocal;$('#talkNpc').textContent=touch?'Talk':'T · Talk';
+  closestLocal=!s.aircraft&&!s.driven&&nearbyLocal();$('#talkNpc').hidden=!closestLocal||!!door;$('#talkNpc').textContent=touch?'Talk':'T · Talk';
  }
- function frame(dt,t){if(!ready||phase!=='city')return;s.time+=dt;let left=dt;while(left>.00001&&!s.down){const sub=Math.min(1/36,left);StreetPhysics.rebuild(model,bureau.units,p,s.driven,!!s.aircraft);motion(sub);if(s.down)return;if(!s.driven&&!s.aircraft)StreetPhysics.put(p,p,-1);model.update(sub,p);bureau.tick(sub);left-=sub}if(s.down)return;circuitFrame();checkPlaces();
+ function frame(dt,t){if(!ready||phase!=='city')return;s.time+=dt;let left=dt;while(left>.00001&&!s.down){const sub=Math.min(1/36,left);StreetPhysics.rebuild(model,bureau.units,p,s.driven,!!s.aircraft);motion(sub);if(s.down)return;if(!s.driven&&!s.aircraft)StreetPhysics.put(p,p,-1);model.update(sub,p,s);bureau.tick(sub);left-=sub}if(s.down)return;circuitFrame();checkPlaces();storyTick();
  const raw=(t-(s.lastRender||t))/1000;s.lastRender=t;if(raw>.001&&raw<.25){slow=slow*.94+raw*.06;qualityTime+=dt;if(qualityTime>1.5){qualityTime=0;if(slow>.031)s.scale=Math.max(.58,s.scale-.10);else if(slow<.018)s.scale=Math.min(1,s.scale+.04)}}
  $('#world').style.setProperty('--sky',((s.look/(Math.PI*2))*110+50)+'%');model.render(s);ImpactFX.frame(dt);if(airArmed()){const a=airTrajectory(),aim=Renderer.project([a.from[0]+a.sn*a.max,a.from[1]+a.slope*a.max,a.from[2]+a.cs*a.max]),cam=Renderer.camera,marker=$('#airAim');marker.hidden=!aim||aim[0]<0||aim[1]<0||aim[0]>cam.w||aim[1]>cam.h;if(!marker.hidden){marker.style.left=100*aim[0]/cam.w+'%';marker.style.top=100*aim[1]/cam.h+'%'}}else $('#airAim').hidden=true;uiTime-=dt;saving+=dt;if(uiTime<=0){uiTime=.12;streetAudio();refresh()}if(saving>4){saving=0;persist()}}
- function atlas(){phase='city-map';NeonAudio.flight(null,0,0);clearInput();NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');const active=goal();panel('atlas','<div class="eyebrow"><b></b>KURO BAY</div><h2>City <span>atlas</span></h2><p class="atlas-sub">'+(job?'Courier run · Deliver to '+known(job).name:'Select a landmark to place a waypoint.')+'</p><div class="atlas-grid"><canvas id="atlasCanvas" class="atlas-chart" width="520" height="450" aria-label="Kuro Bay street map"></canvas><div class="landmarks">'+places.map(v=>'<button data-place="'+v.id+'" class="'+(active===v?'selected':'')+'"><i style="color:'+v.color+'">'+v.mark+'</i>'+v.name+(discovered.has(v.id)?'<small>✓</small>':'')+'</button>').join('')+'</div></div><div class="map-stats"><span>'+discovered.size+' / '+places.length+' DISCOVERED</span><span>'+postcards.size+' / 5 POSTCARDS</span><span>'+deliveries+' DELIVERIES</span></div>',[['Return to city',resumeCity],[job?'Cancel delivery':'Take courier job · ₡250',()=>{if(job){job=null;atlasTarget=null;toast('Delivery cancelled')}else{let other=places.filter(v=>distance(p,v)>65);job=other[deliveries%other.length].id;atlasTarget=null;sound('discovery');toast('Package collected  /  '+known(job).name,3.2)}persist();resumeCity()}]]);
+ function atlas(){phase='city-map';NeonAudio.flight(null,0,0);clearInput();NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');const active=goal();panel('atlas','<div class="eyebrow"><b></b>KURO BAY</div><h2>City <span>atlas</span></h2><p class="atlas-sub">'+(job?'Courier run · Deliver to '+known(job).name:'Select a landmark to place a waypoint.')+'</p><div class="atlas-grid"><canvas id="atlasCanvas" class="atlas-chart" width="520" height="450" aria-label="Kuro Bay street map"></canvas><div class="landmarks">'+places.map(v=>'<button data-place="'+v.id+'" class="'+(active===v?'selected':'')+'"><i style="color:'+v.color+'">'+v.mark+'</i>'+v.name+(discovered.has(v.id)?'<small>✓</small>':'')+'</button>').join('')+'</div></div><div class="map-stats"><span>'+discovered.size+' / '+places.length+' DISCOVERED</span><span>'+postcards.size+' / 5 POSTCARDS</span><span>'+deliveries+' DELIVERIES</span></div>',[['Return to city',resumeCity],[job?'Cancel delivery':'Take courier job · ₡250',()=>{if(underway()){resumeCity();toast('Finish Last Light first');return}if(job){job=null;atlasTarget=null;toast('Delivery cancelled')}else{let other=places.filter(v=>distance(p,v)>65);job=other[deliveries%other.length].id;atlasTarget=null;sound('discovery');toast('Package collected  /  '+known(job).name,3.2)}persist();resumeCity()}]]);
  modal.classList.add('atlas');drawMap($('#atlasCanvas'),true);$$('[data-place]').forEach(b=>b.onclick=()=>{if(job){$('#dialogBody .atlas-sub').textContent='Finish or cancel your delivery to choose another waypoint.';return}atlasTarget=b.dataset.place;sound('click');persist();toast('Waypoint set  /  '+known(atlasTarget).name);resumeCity()})}
  function cancel(){if(modalKind==='city-guide')pauseCity();else resumeCity()}
  modal.addEventListener('close',()=>{if(modalKind!=='atlas')modal.classList.remove('atlas')});
  $('#takePostcard').onclick=postcard;$('#revive').onclick=recover;$('#explore').onclick=launch;$('#equip').onclick=()=>equip();$('#talkNpc').onclick=talk;$('#fireTouch').onclick=fire;$('#atlasOpen').onclick=$('#radarButton').onclick=atlas;$('#cityPause').onclick=pauseCity;$('#useCar').onclick=accessCar;
+ $('#wardAction').onclick=wardUse;
  const changeView=()=>{if(s.aircraft){s.survey=!s.survey;refresh(true);persist()}};$('#viewFlight').onclick=changeView;
  const actionable=['k','b','v','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' ','q','r','e','f','m','p','escape','h','1','2','3','t','j'];
- addEventListener('keydown',e=>{if(page!=='city'||s.down)return;const k=e.key.toLowerCase();if(modal.open){if(k==='m'&&!e.repeat&&modalKind==='atlas'){e.preventDefault();resumeCity()}return}if(!actionable.includes(k))return;e.preventDefault();if(!e.repeat){if(['1','2','3'].includes(k)){equip(Number(k)-1);return}if(k==='k'){bandage();return}if(k==='b'){postcard();return}if(k==='v'){changeView();return}if(k==='j'){fire();return}if(k==='t'){talk();return}if(k==='m'){atlas();return}if(k==='p'||k==='escape'){pauseCity();return}if(k==='e'||k==='f'){accessCar();return}if(k==='h'&&s.driven)sound('horn');if(k===' '&&!s.driven)jump()}pressed.add(k)});
+ addEventListener('keydown',e=>{if(page!=='city'||s.down)return;const k=e.key.toLowerCase();if(modal.open){if(k==='m'&&!e.repeat&&modalKind==='atlas'){e.preventDefault();resumeCity()}return}if(!actionable.includes(k))return;e.preventDefault();if(!e.repeat){if(['1','2','3'].includes(k)){equip(Number(k)-1);return}if(k==='k'){bandage();return}if(k==='b'){postcard();return}if(k==='v'){changeView();return}if(k==='j'){fire();return}if(k==='t'){if(wardDoor())wardUse();else talk();return}if(k==='m'){atlas();return}if(k==='p'||k==='escape'){pauseCity();return}if(k==='e'||k==='f'){accessCar();return}if(k==='h'&&s.driven)sound('horn');if(k===' '&&!s.driven)jump()}pressed.add(k)});
  addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));const world=$('#world');world.addEventListener('pointerdown',e=>{if(page!=='city'||phase!=='city')return;world.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0}});world.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;drag.moved+=Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y);s.look-=(e.clientX-drag.x)*.006;s.pitch=clamp(s.pitch+(e.clientY-drag.y)*.004,-.22,.9);drag.x=e.clientX;drag.y=e.clientY;lookLock=1.3});
  world.addEventListener('pointerup',e=>{if(drag&&drag.moved<6&&e.button===0&&(s.weapon||airArmed())&&e.pointerType!=='touch')fire()});world.addEventListener('lostpointercapture',()=>{drag=null});
  const joy=$('#stick');function joystick(e){const rect=joy.getBoundingClientRect(),dx=(e.clientX-rect.left-rect.width/2)/(rect.width*.38),dy=(e.clientY-rect.top-rect.height/2)/(rect.height*.38),len=Math.max(1,Math.hypot(dx,dy));stick.x=dx/len;stick.y=dy/len;joy.querySelector('i').style.transform='translate('+stick.x*22+'px,'+stick.y*22+'px)'}

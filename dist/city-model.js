@@ -26,11 +26,12 @@ const KuroMap=(()=>{
   if(station.x===57 && station.z===207) continue;
   places.push({id:'metro-'+station.x,name:station.name+' Station',area:area(station.x,station.z),x:station.x,z:station.z,mark:'M',color:'#56dace'});
  }
+ for(const v of [Lantern.contact,Lantern.shop,Lantern.garage,Lantern.home,Lantern.drop])places.push(Object.assign(v,{area:area(v.x,v.z),mark:v===Lantern.contact?'!':v===Lantern.home?'A':v===Lantern.garage?'W':v===Lantern.shop?'S':'D',color:'#ffd184'}));
  return {block,places,area}
 })();
 const CityModel=(()=>{
  const R=Renderer, C=R.hex, palette={road:C('#22323c'),pave:C('#697275'),curb:C('#8b999a'),dark:C('#202c39'),steel:C('#516572'),blue:C('#57d6ef'),pink:C('#f184bc'),gold:C('#ffad68'),white:C('#d8e8df'),plant:C('#34685e'),wood:C('#8e6654')};
- const aircraftMeshes={};
+ const aircraftMeshes={},crowdMeshes=[];
  const obstacles=[],chunks=[],lamps=[],signs=[],parked=[],people=[],traffic=[];let proxyCars=[],radarMesh,coastMesh,ready=false,emitter,vehicles=[],gpMeshes=[],bodies=[],train,rideShadow;let seed=888017;
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647},choice=a=>a[Math.floor(rand()*a.length)],mult=(v,s)=>v.map(n=>n*s);
  const q=(m,x,z,w,d,y,c,mat=0)=>{m.mat=mat;m.quad([x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],c);m.mat=0};
@@ -42,7 +43,7 @@ const CityModel=(()=>{
   return obstacleCells.get(Math.floor(x/24)*1024+Math.floor(z/24))||emptyCell;
  }
  function solid(x,z,w,d,h){
-  const obstacle={x,z,w:w/2,d:d/2,h};obstacles.push(obstacle);
+  const obstacle={x,z,w:w/2,d:d/2,h,c:1,s:0,r:Math.hypot(w/2,d/2)};obstacles.push(obstacle);
   for(let i=Math.floor((x-w/2-8)/24);i<=Math.floor((x+w/2+8)/24);i++){
    for(let j=Math.floor((z-d/2-8)/24);j<=Math.floor((z+d/2+8)/24);j++){
     const key=i*1024+j;
@@ -188,6 +189,12 @@ const CityModel=(()=>{
  function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
+ for(const shirt of ['#365467','#bc735a','#7d7291','#487568','#c4aa6d','#567785']){
+  const mesh=new R.Mesh();
+  box(mesh,0,.9,0,.49,.65,.28,C(shirt));box(mesh,0,1.55,0,.27,.32,.25,C('#bb886c'));
+  for(const side of [-1,1]){box(mesh,side*.135,.18,side*.04,.19,.72,.23,palette.dark);box(mesh,side*.295,.98,0,.12,.49,.14,C(shirt))}
+  crowdMeshes.push(mesh.bake());
+ }
  vehicles=[vehicle(0,'#799f91'),vehicle(1,'#d7a337'),vehicle(2,'#75909e'),vehicle(3,'#418d90'),vehicle(4,'#a06b59'),vehicle(5,'#91a5b0'),ServiceFleet.tank(kit),vehicle(7,"#ff493b")];
  gpMeshes=Circuit.paddock.map((car,i)=>i?specialVehicle(7,car.color,i):vehicles[7]);
  for(let i=0;i<7;i++){const m=new R.Mesh(),w=[2.4,2.05,2.2,2.55,.6,2.05,3.2][i],d=[4.1,4.9,5.7,8.45,2.1,4.5,6.6][i],h=[1,1.5,2,2.6,1,1.4,2][i];
@@ -219,17 +226,31 @@ const CityModel=(()=>{
  for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(Circuit.inside(list[i].cx,list[i].cz))list.splice(i,1);
  for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(list[i].cx< -504&&list[i].cz< -288)list.splice(i,1);
  Circuit.paddock.forEach((car,design)=>parked.push({...car,design,kind:7,v:0,yaw:0}));
+ people.push({anchor:{...Lantern.contact,z:Lantern.contact.z+2,yaw:Math.PI*.75},cx:Lantern.contact.x,cz:Lantern.contact.z,t:0,dir:1,speed:0,body:2,stride:0,id:7000});
  StreetPhysics.seed({parked,traffic,route});R.heightfield(obstacles);ready=true}
  // Constant-speed rounded rectangles keep traffic and walkers inside their respective lanes.
- function route(a){if(a.long){const length=2*a.radius,width=72,per=2*(length+width),t=(a.t%per+per)%per,x0=a.cx-a.radius,z0=a.cz+3.5;
+ function route(a,offset=0){if(a.anchor)return a.anchor;const position=a.t+offset;if(a.long){const length=2*a.radius,width=72,per=2*(length+width),t=(position%per+per)%per,x0=a.cx-a.radius,z0=a.cz+3.5;
   if(t<length)return {x:x0+t,z:z0,yaw:Math.PI/2};
   if(t<length+width)return {x:x0+length,z:z0+t-length,yaw:0};
   if(t<2*length+width)return {x:x0+2*length+width-t,z:z0+width,yaw:-Math.PI/2};
   return {x:x0,z:z0+per-t,yaw:Math.PI}}
  const d=a.rad,rr=a.rad>30?4.5:2.8,side=2*(d-rr),arc=rr*Math.PI/2,len=side+arc,per=len*4;
- const s=(a.t%per+per)%per,k=Math.floor(s/len),u=s-k*len;let x,z,yaw;if(u<side){x=-d+rr+u;z=-d;yaw=Math.PI/2}else{const ang=(u-side)/rr-Math.PI/2;x=d-rr+rr*Math.cos(ang);z=-d+rr+rr*Math.sin(ang);yaw=-ang}
- const rot=k*Math.PI/2,cs=Math.cos(rot),sn=Math.sin(rot);return {x:a.cx+x*cs-z*sn,z:a.cz+x*sn+z*cs,yaw:yaw-rot+(a.dir<0?Math.PI:0)}}
- function update(dt,player){for(const a of people){if(a.stun>0){a.stun-=dt;if(a.stun<=0&&a.hp===0)a.hp=65;continue}if(a.chat>0){a.chat-=dt;continue}const pace=a.panic>0?2.8:1;a.panic=Math.max(0,(a.panic||0)-dt);const last=a.t;a.t+=dt*a.speed*a.dir*pace;if(Math.abs(player.x-a.cx)<45&&Math.abs(player.z-a.cz)<45){const v=route(a);if(Math.hypot(v.x-player.x,v.z-player.z)<.85)a.t=last;}a.stride+=dt*a.speed*4.5*pace}StreetPhysics.advance(dt,CityModel)}
+ const s=(position%per+per)%per,k=Math.floor(s/len),u=s-k*len;let x,z,yaw;if(u<side){x=-d+rr+u;z=-d;yaw=Math.PI/2}else{const ang=(u-side)/rr-Math.PI/2;x=d-rr+rr*Math.cos(ang);z=-d+rr+rr*Math.sin(ang);yaw=-ang}
+ const rot=k*Math.PI/2,cs=k===0?1:k===2?-1:0,sn=k===1?1:k===3?-1:0;return {x:a.cx+x*cs-z*sn,z:a.cz+x*sn+z*cs,yaw:yaw-rot+(a.dir<0?Math.PI:0)}}
+ let wardClock=0; function update(dt,player,state){wardClock+=dt;for(const a of people){if(a.stun>0){a.stun-=dt;if(a.stun<=0&&a.hp===0)a.hp=65;continue}if(a.anchor)continue;if(a.chat>0){a.chat-=dt;continue}const local=a.cx>-74&&a.cx<73&&a.cz>-73&&a.cz<73;
+ if(local){
+  const pos=route(a),dx=pos.x-player.x,dz=pos.z-player.z;
+  if(state&&(Math.abs(state.driven?.v||0)>12||state.crashUntil>state.time)&&dx*dx+dz*dz<160){
+   if(!(a.panic>0)&&Math.sin(pos.yaw)*dx+Math.cos(pos.yaw)*dz<0)a.dir*=-1;
+   a.panic=2.5;
+  }else if(state?.units?.some(u=>(pos.x-u.x)**2+(pos.z-u.z)**2<90))a.panic=1.8;
+  // Residents pause at different corners as the district's work, shopping and rest periods rotate.
+  const stop=(Math.floor(wardClock/35)+(a.id||0))%4,leg=(2*(a.rad-2.8)+2.8*Math.PI/2);
+  const loop=leg*4,at=((a.t%loop)+loop)%loop;
+  a.waiting=!(a.panic>0)&&Math.abs(at-stop*leg)<2;
+  if(a.waiting)continue;
+ }
+ const pace=a.panic>0?2.8:1;a.panic=Math.max(0,(a.panic||0)-dt);const last=a.t;a.t+=dt*a.speed*a.dir*pace;if(Math.abs(player.x-a.cx)<45&&Math.abs(player.z-a.cz)<45){const v=route(a);if(Math.hypot(v.x-player.x,v.z-player.z)<.85)a.t=last;}a.stride+=dt*a.speed*4.5*pace}StreetPhysics.advance(dt,CityModel,state&&state.crashUntil>state.time?state.crash:null)}
  function object(mesh,x,y,z,yaw,s=1,pitch=0){let cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);R.draw(mesh,[x,y,z],[cs*s,0,-sn*s],[-sn*sp*s,cp*s,-cs*sp*s],[sn*cp*s,sp*s,cs*cp*s])}
  function person(x,y,z,yaw,body,phase,pace,jump=0){let a=bodies[body],cs=Math.cos(yaw),sn=Math.sin(yaw),bob=.032*Math.abs(Math.sin(phase))*pace+Math.sin(phase*.5)*.01,base=y+.19+bob;const pos=(xx,yy,zz)=>[x+cs*xx+sn*zz,base+yy,z-sn*xx+cs*zz];
  object(a.torso,x,base,z,yaw);for(let side of [-1,1]){let swing=Math.sin(phase)*side*pace;let hip=swing*.62+jump*.18,knee=hip-Math.max(0,-swing)*.81-jump*.39,sh=.65*-swing-.10,el=sh+.22+.30*pace;
@@ -264,7 +285,7 @@ const CityModel=(()=>{
   if(v.rotor){const c=Math.cos(a.spin),s=Math.sin(a.spin);R.draw(v.rotor,org,right.map((n,i)=>n*c+front[i]*s),up,front.map((n,i)=>n*c-right[i]*s))}
  }
  for(const c of parked)if(visible(c.x,c.z,5))drawVehicle(c);for(const a of traffic){const t=route(a);if(visible(t.x,t.z,5))drawVehicle({...t,kind:a.kind})}
- let walked=0;if(!air||air.y<48)for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,a.stun>0?-.64:0,t.z,t.yaw,a.body,a.stride,a.stun>0?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
+ let walked=0;if(!air||air.y<48)for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;if(!a.stun&&Math.hypot(t.x-p.x,t.z-p.z)>32){object(crowdMeshes[a.body],t.x,.02,t.z,t.yaw);continue}R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,a.stun>0?-.64:0,t.z,t.yaw,a.body,a.stride,a.stun>0||a.waiting||a.anchor?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
  for(const u of state.units||[]){if(visible(u.x,u.z,6))drawVehicle(u);
   const o=u.officer;if(o&&visible(o.x,o.z,2))person(o.x,o.down>0?-.7:0,o.z,o.yaw,5,o.stride,o.down>0?0:o.moving?.92:.04,o.down>0?1:0)}
 
