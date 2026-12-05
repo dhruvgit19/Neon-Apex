@@ -402,6 +402,7 @@
       case 'drift':h(0,.33,.19,1700,{type:'bandpass',end:2900,q:1.5,attack:.028});break;
       case 'impact':h(0,.17,.43,1500,{type:'lowpass',end:350});n(0,102,.20,.35,{wave:'triangle',to:31});break;
       case 'pad':[0,.058,.116].forEach((o,i)=>n(o,393*Math.pow(1.33,i),.14,.13,{wave:'triangle'}));h(0,.23,.13,1230,{type:'bandpass',end:3100});break;
+      case 'grandstand':{const step=Math.floor(ctx.currentTime*2.5)%8;n(0,85,.13,.26,{wave:'sine',to:38});n(.18,[160,190,240,285][step%4],.16,.08,{wave:'triangle'});h(.1,.09,.10,6500,{type:'highpass'});if(step%4===0){h(0,.72,.17,1700,{type:'bandpass',end:980});n(0,475,.47,.08,{wave:'sawtooth',to:170})}break}
       case 'count':n(0,480,.115,.15,{wave:'sine',hold:.5});break;
       case 'go':n(0,770,.26,.17,{wave:'triangle',hold:.54});n(0,1155,.23,.072,{wave:'sine'});break;
       case 'click':n(0,815,.055,.085,{to:655,wave:'sine'});break;

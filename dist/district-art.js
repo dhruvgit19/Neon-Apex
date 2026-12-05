@@ -134,7 +134,7 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
    court(33,24);court(36,46);bench(mesh,bx+51,bz+35);
   }else{
    for(let k=0;k<4;k++)tree(mesh,bx+17+11*k,bz+46+(k%2)*6,.94);
-   for(let k of [-1,1]){block(36+k*10,.22,24,.38,4,.4,'#936e50');block(36+k*10,.22,34,.38,4,.4,'#936e50')}
+   for(let k of [-1,1]){footprint(36+k*10,24,.38,.4,4.22);footprint(36+k*10,34,.38,.4,4.22);block(36+k*10,.22,24,.38,4,.4,'#936e50');block(36+k*10,.22,34,.38,4,.4,'#936e50')}
    for(let k=0;k<9;k++)block(25.6+2.6*k,4.22,29,.65,.3,12,'#a38964');
    bench(mesh,bx+32,bz+30);bench(mesh,bx+40,bz+30);
   }

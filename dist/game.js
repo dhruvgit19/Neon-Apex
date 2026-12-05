@@ -23,7 +23,7 @@ const startingDistricts=[
  {name:'Lantern Ward',description:'Night market & street life',place:'market'},
  {name:'Kuro Bay Airport',description:'Departures, runway & flight',place:'airport'},
  {name:'Fort Meridian',description:'Naval air station & motor pool',place:'meridian'},
- {name:'Glasswater',description:'Botanical domes & west quarter',place:'glasswater'}];
+ {name:'Halo Grand Prix',description:'Paddock & race entry',place:'circuit'},{name:'Glasswater',description:'Botanical domes & west quarter',place:'glasswater'}];
 let startingPlace=null;
 function title(){
  page='hub';phase='menu';NeonAudio.scene('menu');$('#cityHud').hidden=true;$('#hub').hidden=false;$('#app').className='';document.title='Neon Apex — Kuro Bay';

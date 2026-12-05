@@ -52,7 +52,7 @@ const City=(()=>{
   $('#vitals').classList.toggle('low',health<=30);
  }
  function downed(cause){
-  health=0;s.down=true;phase='city-down';s.cause=cause;clearInput();NeonAudio.flight(null);NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');
+  race=null;health=0;s.down=true;phase='city-down';s.cause=cause;clearInput();NeonAudio.flight(null);NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');
   if(s.aircraft){const craft=s.aircraft;s.aircraft=null;Aviation.reset(craft)}
   if(s.driven){s.driven.v=0;s.driven=null}p.lift=0;p.anim=0;p.vy=0;
   $('#app').classList.add('downed');$('#cityHud').inert=true;$('#afterCause').textContent=cause+' · Tidecross Medical Center';$('#aftermath').hidden=false;$('#revive').focus();
@@ -194,9 +194,30 @@ const City=(()=>{
  if(!drag&&lookLock===0)s.look+=angle(s.look,c.yaw)*(1-Math.exp(-dt*3.6));NeonAudio.motion(Math.abs(c.v)/params.max,braking&&Math.abs(c.v)>4?.45:0,0,true)}
  else{const strength=Math.min(1,Math.hypot(side,forward)),run=pressed.has('shift'),speed=run?8.0:3.65;if(strength){let h=Math.hypot(side,forward);side/=h;forward/=h}
  const sn=Math.sin(s.look),cs=Math.cos(s.look),vx=(cs*side+sn*forward)*speed*strength,vz=(-sn*side+cs*forward)*speed*strength,blend=1-Math.exp(-dt*(strength?10:15));p.vx+=(vx-p.vx)*blend;p.vz+=(vz-p.vz)*blend;
- const walkFree=(x,z)=>model.free(x,z,.38)&&!StreetPhysics.hit(p,{x,z,yaw:p.yaw},-1);if(walkFree(p.x+p.vx*dt,p.z))p.x+=p.vx*dt;else p.vx=0;if(walkFree(p.x,p.z+p.vz*dt))p.z+=p.vz*dt;else p.vz=0;
+ const walkFree=(x,z)=>model.free(x,z,.49)&&!model.people.some(a=>{if(Math.abs(a.cx-x)>45||Math.abs(a.cz-z)>45)return false;const v=model.route(a);return Math.hypot(v.x-x,v.z-z)<.84})&&!StreetPhysics.hit(p,{x,z,yaw:p.yaw},-1);if(walkFree(p.x+p.vx*dt,p.z))p.x+=p.vx*dt;else p.vx=0;if(walkFree(p.x,p.z+p.vz*dt))p.z+=p.vz*dt;else p.vz=0;
  const v=Math.hypot(p.vx,p.vz);if(s.weapon)p.yaw=s.look;else if(v>.2)p.yaw+=angle(p.yaw,Math.atan2(p.vx,p.vz))*(1-Math.exp(-dt*11));p.anim+=(Math.min(1.4,v/3.9)-p.anim)*(1-Math.exp(-dt*8));p.stride+=dt*(v>.16?3.3+v*1.4:.9);p.vy-=14*dt;p.lift+=p.vy*dt;if(p.lift<=0){if(p.vy< -3)sound('land',.48);p.lift=0;p.vy=0}
  if(p.lift===0&&v>.55){footclock+=v*dt;if(footclock>(run?1.85:1.36)){footclock=0;sound('step',run?.60:.40)}}NeonAudio.motion(0,0,0,false)}
+ }
+ let race=null,beat=-1;
+ $('#grid').onclick=()=>{
+  if(race||s.driven?.kind!==7||distance(p,known('circuit'))>12)return;
+  const stake=Number($('#stake').value);if(stake>credits){toast('Insufficient credits · choose practice');return}
+  credits-=stake;race={stake,start:s.time,gate:1,car:s.driven};persist();sound('go');
+ };
+ function circuitFrame(){
+  const here=Circuit.inside(p.x,p.z),entry=here&&distance(p,known('circuit'))<=12&&s.driven?.kind===7;
+  $('#gp').hidden=!entry&&!race;$('#stake').hidden=$('#grid').hidden=!!race;
+  if(here&&beat!==Math.floor(s.time*2.5)){beat=Math.floor(s.time*2.5);sound('grandstand',.65)}
+  if(!race){s.raceGate=null;s.raceAngle=null;$('#split').textContent='';return}
+  const age=s.time-race.start;s.raceAngle=age*2*Math.PI/34;
+  s.raceGate=race.gate;const goal=Circuit.pos(race.gate*Math.PI/8);
+  const radial=Math.hypot((p.x-Circuit.x)/88,(p.z-Circuit.z)/48);
+  if(distance(p,goal)<12&&Math.abs(radial-1)<.16)race.gate++;
+  $('#split').textContent='  '+Math.max(0,34-age).toFixed(1)+' s · Gate '+Math.min(16,race.gate)+'/16';
+  if(age>=34||race.car!==s.driven||!here||race.gate>16||Math.abs(radial-1)>.24){
+   const win=race.gate>16&&age<34;if(win)credits+=2*race.stake+(race.stake?0:25);
+   toast(win?'Race won · +₡'+(race.stake||25):'Race lost · −₡'+race.stake,4);race=null;persist();sound('finish')
+  }
  }
  function checkPlaces(){if(p.lift>4)return;const apron=p.x>=-504&&p.x< -288&&p.z< -345;if(apron&&!apronAlert&&!s.aircraft){apronAlert=true;const lit=Math.sin(s.time*.8)>.12;if(lit)bureau.report(2,'Apron beacon triggered');else toast('Airside · aircraft available',3)}if(!apron)apronAlert=false;let dirty=false;for(const v of places)if(distance(p,v)<8.2&&!discovered.has(v.id)){discovered.add(v.id);sound('discovery');toast('Discovered  /  '+v.name,3);dirty=true}
  if((health<100||kits<3)&&!bureau.status().stars&&distance(p,known('medical'))<6){kits=3;health=100;vitals();persist();toast('Treated at Tidecross · full health',3)}
@@ -226,7 +247,7 @@ const City=(()=>{
   $('#fireTouch').textContent='Fire';$('#fireTouch').hidden=!touch||!s.weapon||!!s.driven;
   closestLocal=!s.aircraft&&!s.driven&&nearbyLocal();$('#talkNpc').hidden=!closestLocal;$('#talkNpc').textContent=touch?'Talk':'T · Talk';
  }
- function frame(dt,t){if(!ready||phase!=='city')return;s.time+=dt;let left=dt;while(left>.00001&&!s.down){const sub=Math.min(1/36,left);StreetPhysics.rebuild(model,bureau.units,p,s.driven,!!s.aircraft);motion(sub);if(s.down)return;if(!s.driven&&!s.aircraft)StreetPhysics.put(p,p,-1);model.update(sub,p);bureau.tick(sub);left-=sub}if(s.down)return;checkPlaces();
+ function frame(dt,t){if(!ready||phase!=='city')return;s.time+=dt;let left=dt;while(left>.00001&&!s.down){const sub=Math.min(1/36,left);StreetPhysics.rebuild(model,bureau.units,p,s.driven,!!s.aircraft);motion(sub);if(s.down)return;if(!s.driven&&!s.aircraft)StreetPhysics.put(p,p,-1);model.update(sub,p);bureau.tick(sub);left-=sub}if(s.down)return;circuitFrame();checkPlaces();
  const raw=(t-(s.lastRender||t))/1000;s.lastRender=t;if(raw>.001&&raw<.25){slow=slow*.94+raw*.06;qualityTime+=dt;if(qualityTime>1.5){qualityTime=0;if(slow>.031)s.scale=Math.max(.58,s.scale-.10);else if(slow<.018)s.scale=Math.min(1,s.scale+.04)}}
  $('#world').style.setProperty('--sky',((s.look/(Math.PI*2))*110+50)+'%');model.render(s);ImpactFX.frame(dt);if(airArmed()){const a=airTrajectory(),aim=Renderer.project([a.from[0]+a.sn*a.max,a.from[1]+a.slope*a.max,a.from[2]+a.cs*a.max]),cam=Renderer.camera,marker=$('#airAim');marker.hidden=!aim||aim[0]<0||aim[1]<0||aim[0]>cam.w||aim[1]>cam.h;if(!marker.hidden){marker.style.left=100*aim[0]/cam.w+'%';marker.style.top=100*aim[1]/cam.h+'%'}}else $('#airAim').hidden=true;uiTime-=dt;saving+=dt;if(uiTime<=0){uiTime=.12;streetAudio();refresh()}if(saving>4){saving=0;persist()}}
  function atlas(){phase='city-map';NeonAudio.flight(null,0,0);clearInput();NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');const active=goal();panel('atlas','<div class="eyebrow"><b></b>KURO BAY</div><h2>City <span>atlas</span></h2><p class="atlas-sub">'+(job?'Courier run · Deliver to '+known(job).name:'Select a landmark to place a waypoint.')+'</p><div class="atlas-grid"><canvas id="atlasCanvas" class="atlas-chart" width="520" height="450" aria-label="Kuro Bay street map"></canvas><div class="landmarks">'+places.map(v=>'<button data-place="'+v.id+'" class="'+(active===v?'selected':'')+'"><i style="color:'+v.color+'">'+v.mark+'</i>'+v.name+(discovered.has(v.id)?'<small>✓</small>':'')+'</button>').join('')+'</div></div><div class="map-stats"><span>'+discovered.size+' / '+places.length+' DISCOVERED</span><span>'+postcards.size+' / 5 POSTCARDS</span><span>'+deliveries+' DELIVERIES</span></div>',[['Return to city',resumeCity],[job?'Cancel delivery':'Take courier job · ₡250',()=>{if(job){job=null;atlasTarget=null;toast('Delivery cancelled')}else{let other=places.filter(v=>distance(p,v)>65);job=other[deliveries%other.length].id;atlasTarget=null;sound('discovery');toast('Package collected  /  '+known(job).name,3.2)}persist();resumeCity()}]]);

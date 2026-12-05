@@ -40,3 +40,6 @@
 
 #fieldKit{pointer-events:auto;background:#18242c;color:#d9eee4;border:1px solid #47645a;border-radius:4px;padding:5px;white-space:nowrap}#fieldKit:disabled{opacity:.55}
 #fieldKit{grid-column:1/-1}
+
+#gp:not([hidden]){display:inline-flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid #c7ff7770;border-radius:7px;background:#101c22ef;color:#f2f7e1;pointer-events:auto;font:600 12px system-ui;font-variant-numeric:tabular-nums}
+#gp select{background:#26353d;border:0;border-radius:4px;color:white;padding:7px}#gp #grid{background:#d9fb80;color:#182120}#gp b:empty{display:none}
