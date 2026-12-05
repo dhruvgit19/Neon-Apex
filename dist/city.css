@@ -13,3 +13,7 @@ dialog.atlas{width:min(810px,calc(100vw - 28px));max-height:90svh;overflow:auto}
 #viewFlight{pointer-events:auto;width:100%;margin-top:8px;padding:5px 0;background:#152e30;color:#d4f7e8;border:1px solid #7a9e9755;border-radius:3px;font:600 11px var(--mono)}#viewFlight:hover,#viewFlight:focus-visible{border-color:#b8f0d6}
 @media(min-width:601px){#districtCards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){#districtCards{grid-template-columns:repeat(2,minmax(0,1fr))}.district-card small{line-height:1.2}.district-card{padding:7px}}
+
+#airAim{position:absolute;width:23px;height:23px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #ffda8e;box-shadow:0 0 0 1px #281704,0 0 9px #ad680795;pointer-events:none}
+
+#postcardFlash{position:absolute;inset:0;background:#fff4d6;opacity:0;pointer-events:none}#vitals.hit{border-color:#ed7077}

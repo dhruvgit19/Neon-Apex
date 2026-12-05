@@ -1,0 +1,39 @@
+#vitals{
+  position:absolute;top:clamp(76px,7vw,116px);left:clamp(12px,2.3vw,36px);
+  display:grid;grid-template-columns:auto minmax(45px,1fr) 3ch;gap:7px;align-items:center;
+  box-sizing:border-box;width:clamp(146px,16vw,202px);padding:7px 9px;
+  border:1px solid #bbebde45;border-radius:4px;background:#0d2027df;color:#e4faf2;
+  font:600 11px/1.1 var(--mono,monospace);letter-spacing:.08em;
+}
+#vitals label{color:#c4d7cd;font-size:10px;text-transform:uppercase}
+#healthValue{font-variant-numeric:tabular-nums;text-align:right;letter-spacing:0}
+.healthTrack{height:5px;overflow:hidden;background:#50605e;border-radius:2px}
+#healthFill{display:block;background:#9ff2c0;width:100%;height:100%;transform-origin:left;transition:width .2s ease-out,transform .2s ease-out,background .25s}
+#vitals.low #healthFill,#vitals[data-low="true"] #healthFill{background:#ff727a}
+#heatBar:not([hidden])~#flightDeck:not([hidden]),#flightDeck:not([hidden]):has(~#heatBar:not([hidden])){top:139px}
+#app.downed #world{filter:grayscale(.88) contrast(1.16) brightness(.61);transition:filter .6s}
+#app.downed #cityHud>:not(#aftermath){opacity:0;pointer-events:none}
+#app.downed #effects{opacity:.35}
+#aftermath{
+ position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;z-index:24;pointer-events:auto;
+ padding:24px;box-sizing:border-box;color:#ffede9;text-align:center;
+ background:radial-gradient(ellipse at 52% 39%,#34192113 0%,#2a0d17a0 56%,#15070dfc 100%);
+ animation:after-fade .55s ease-out both;
+}
+#aftermath[hidden]{display:none}
+#aftermath .after-card{
+ display:grid;justify-items:center;align-content:center;width:min(100%,510px);padding:clamp(24px,6vh,64px) 14px;box-sizing:border-box;
+ border-block:1px solid #ff98984d;background:linear-gradient(90deg,transparent,#25111ac4 28%,#25111ac4 72%,transparent);
+ animation:after-rise .65s cubic-bezier(.2,.78,.3,1) both;
+}
+.after-kicker{display:flex;align-items:center;gap:12px;color:#ffc1b7;font:650 11px/1.3 var(--mono,monospace);letter-spacing:.18em;text-transform:uppercase}
+.after-kicker:before,.after-kicker:after{content:"";display:block;background:#e16e71;width:23px;height:2px}
+#aftermath h2{font:900 clamp(42px,7.3vw,88px)/.96 system-ui,sans-serif;letter-spacing:-.065em;color:#fff2e8;margin:14px 0 4px}
+#aftermath p{max-width:34ch;margin:9px 0 21px;color:#e4ccc9;font:500 clamp(14px,1.4vw,17px)/1.45 system-ui,sans-serif}
+#revive{border:1px solid #ffc6bc;background:#f8ded4;color:#32151d;padding:12px 19px;border-radius:4px;font:700 14px/1.15 system-ui,sans-serif;cursor:pointer}
+#revive:hover,#revive:focus-visible{background:#fff6ef;outline:2px solid #ff8f87;outline-offset:4px}
+@keyframes after-fade{from{opacity:0}to{opacity:1}}
+@keyframes after-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){#vitals{top:60px;width:141px;font-size:10px;padding:6px 7px}
+ #heatBar:not([hidden])~#flightDeck:not([hidden]),#flightDeck:not([hidden]):has(~#heatBar:not([hidden])){top:112px}}
+@media(prefers-reduced-motion:reduce){#aftermath,#aftermath .after-card{animation:none}#app.downed #world,#healthFill{transition:none}}

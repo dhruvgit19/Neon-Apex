@@ -8,7 +8,7 @@ const Aviation=(()=>{
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
  function restore(saved){if(!Array.isArray(saved))return;for(let i=0;i<fleet.length;i++){const v=saved[i];if(!v||![v.x,v.z,v.y,v.yaw,v.v,v.vy,v.power].every(Number.isFinite))continue;
-  if(Math.abs(v.x+100)>405||Math.abs(v.z)>432||v.y<0||v.y>215)continue;
+  if((v.x< -718||v.x>303)||Math.abs(v.z)>432||v.y<0||v.y>215)continue;
   Object.assign(fleet[i],{x:v.x,z:v.z,y:v.y,yaw:v.yaw,v:clamp(v.v,-6,80),vy:clamp(v.vy,-22,22),power:clamp(v.power,0,1)})}}
  function reset(a){Object.assign(a,fresh(stands[fleet.indexOf(a)]))}
  function tick(a,dt,turn,thrust,climb,model){
@@ -24,7 +24,7 @@ const Aviation=(()=>{
   a.pitch=approach(a.pitch,heli?-.12*a.power+a.vy*.007:a.vy*.022,2.7,dt);
   const y=clamp(a.y+a.vy*dt,0,210),x=a.x+Math.sin(a.yaw)*a.v*dt,z=a.z+Math.cos(a.yaw)*a.v*dt;
   if(y===210)a.vy=Math.min(0,a.vy);
-  const boundary=x< -501||x>301||z< -429||z>429;
+  const boundary=x< -717||x>301||z< -429||z>429;
   if(boundary){a.yaw=Math.atan2(-100-a.x,-a.z);a.v*=.85;a.power*=.85;return 'boundary'}
   const samples=[[0,0],[0,heli?3:5],[heli?2.4:5.4,0],[heli?-2.4:-5.4,0]],cs=Math.cos(a.yaw),sn=Math.sin(a.yaw);
   if(samples.some(([dx,dz])=>model.sight(x+dx*cs+dz*sn,z-dx*sn+dz*cs,y+1))){if(a.v>12||a.y>1)return 'crash';a.v=0;a.power=0;return}
