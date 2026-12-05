@@ -9,7 +9,28 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
  const variant = ((i * 17 + j * 13) % 5 + 5) % 5;
  const paint = code => C(code);
  function block(x,y,z,w,h,d,col,mat=0) {box(mesh,bx+x,y,bz+z,w,h,d,paint(col),mat)}
- function pad(x,z,w,d,col,y=.204) {q(mesh,bx+x,bz+z,w,d,y,paint(col))}
+ // Cut overlays out of the ground mesh so paths and lawns never share pixels.
+ const surfaces=[];
+ function pad(x,z,w,d,col,y=.204){
+  const next={l:x-w/2,r:x+w/2,t:z-d/2,b:z+d/2,col,y};
+  for(let n=surfaces.length-1;n>=0;n--){
+   const old=surfaces[n];
+   if(old.y>y)continue;
+   const l=Math.max(old.l,next.l),r=Math.min(old.r,next.r);
+   const t=Math.max(old.t,next.t),b=Math.min(old.b,next.b);
+   if(l>=r||t>=b)continue;
+   surfaces.splice(n,1);
+   for(const bounds of [[old.l,l,old.t,old.b],[r,old.r,old.t,old.b],[l,r,old.t,t],[l,r,b,old.b]]){
+    const [left,right,top,bottom]=bounds;
+    if(right>left&&bottom>top)surfaces.push({...old,l:left,r:right,t:top,b:bottom});
+   }
+  }
+  surfaces.push(next);
+ }
+ function finishPads(){
+  for(const s of surfaces)q(mesh,bx+(s.l+s.r)/2,bz+(s.t+s.b)/2,s.r-s.l,s.b-s.t,s.y,paint(s.col));
+  return true;
+ }
  function footprint(x,z,w,d,h) {solid(bx+x,bz+z,w,d,h)}
  function drum(x,y,z,rx,rz,tx,tz,h,col,n=12) {ringMesh(mesh,bx+x,y,bz+z,rx,rz,tx,tz,h,paint(col),n,Math.PI/n)}
  function face(points,col){mesh.quad(...points.map(([x,y,z])=>[bx+x,y,bz+z]),paint(col))}
@@ -47,7 +68,7 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
   if(variant%2===0)villa(50,48,14,12,1,stucco[(variant+1)%5],true);
   else{pad(49,49,13,8,'#e5d1b1');pad(49,49,11.6,6.6,'#53a8a9',.22);bench(mesh,bx+49,bz+54)}
   for(let k=0;k<3;k++){block(16+k*18,.21,59,8,.78,.68,'#476b52');footprint(16+k*18,59,8,.68,.99)}
-  tree(mesh,bx+36,bz+44,.82);return true;
+  tree(mesh,bx+36,bz+44,.82);return finishPads();
  }
  if(area==='Vesper Ridge'){
   const y=2+variant*.57;
@@ -74,7 +95,7 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
   }
   villa(26,19,14,8,1,'#af9b84',variant%2===0);
   for(let t=0;t<3;t++)tree(mesh,bx+49+t*3,bz+18+t*2,.62+t*.14);
-  return true;
+  return finishPads();
  }
  function panel(x,z,w,d){
   block(x,.25,z,.48,1.65,.65,'#939589');
@@ -94,7 +115,7 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
    footprint(48,49,17,12,6.1);villa(22,50,15,10,1,'#c6a285',true);
   }
   for(let k=0;k<5;k++)drum(14+k*8,.22,59,1.0+k*.1,.9,.4,.4,.8,'#948c74',7);
-  return true;
+  return finishPads();
  }
  function court(x,z) {
   pad(x,z,31,17,'#557a75');pad(x,z,15,.14,'#e3d7b1',.225);
@@ -117,7 +138,7 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
    for(let k=0;k<9;k++)block(25.6+2.6*k,4.22,29,.65,.3,12,'#a38964');
    bench(mesh,bx+32,bz+30);bench(mesh,bx+40,bz+30);
   }
-  pad(36,59,48,2.1,'#c5b096');tree(mesh,bx+57,bz+16,.94);return true;
+  pad(36,59,48,2.1,'#c5b096');tree(mesh,bx+57,bz+16,.94);return finishPads();
  }
  // Brick maintenance sheds and sawtooth roofs mark the southern rail corridor.
  pad(36,36,51,50,'#82867d');
@@ -136,5 +157,5 @@ function districtArchitecture(area, mesh, bx, bz, kit) {
   for(let n=0;n<3;n++)drum(20+n*6,.23,57,2.3,2.3,2.3,2.3,4.3,'#9ca7a4',12);
   footprint(26,57,16.6,4.6,4.53);
  }
- return true;
+ return finishPads();
 }

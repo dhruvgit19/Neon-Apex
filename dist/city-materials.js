@@ -21,8 +21,8 @@ const CityMaterials=(()=>{
  vec3 glow=mix(vec3(.16,.60,.75),vec3(1.,.59,.25),hash(vec2(floor(id.x/3.),floor(id.y/2.))));float on=smoothstep(.42,.73,lit);c+=pane*glow*(.075+.67*on)*shade*mix(.58,1.,farFade);c+=vec3(.10,.10,.16)*exp(-abs(yy-18.)*.04)*pane;
  }else if(mat>2.5&&mat<3.5){c*=1.26;}
  else if(mat>3.5&&mat<4.5){float lane=abs(mod(wp.x+36.,72.)-36.);float road=min(lane,abs(mod(wp.z+36.,72.)-36.));float along=lane<abs(mod(wp.z+36.,72.)-36.)?wp.z:wp.x;
- float stripe=exp(-.5*pow((road-5.5)/1.05,2.));float pool=.3+.7*pow(.5+.5*cos(along*.31),3.);float glint=pool*(.36+.16*sin(along*5.+sin(road*2.))+.09*sin(along*17.));vec3 tint=mix(vec3(.10,.53,.65),vec3(.76,.30,.20),.5+.5*sin(along*.12));
- c+=stripe*glint*tint*.64+vec3(.018,.024,.03)*hash(floor(wp.xz*9.));}
+ float stripe=exp(-.5*pow((road-5.5)/1.05,2.));float pool=.3+.7*pow(.5+.5*cos(along*.31),3.);float glint=pool*.36;vec3 tint=mix(vec3(.10,.53,.65),vec3(.76,.30,.20),.5+.5*sin(along*.12));
+ c+=stripe*glint*tint*.64+vec3(.009,.012,.015);}
  else if(mat>4.5&&mat<5.5){vec2 tile=abs(fract(wp.xz/2.)-.5);c*=mix(1.,.65,smoothstep(.478,.499,max(tile.x,tile.y))*farFade);c+=.024*hash(floor(wp.xz*.5));}
  else if(mat>5.5&&mat<6.5){vec2 grid=fract(vec2((wp.x+wp.z)*.43,wp.y*.48));float glass=step(.06,grid.x)*step(.09,grid.y);float shelf=step(.89,fract(wp.y*1.25));float goods=step(.43,hash(floor(vec2((wp.x+wp.z)*2.6,wp.y*1.25))))*step(.38,fract(wp.y*1.25));vec3 warmth=mix(vec3(.12,.24,.28),vec3(.90,.54,.26),.38+.45*hash(floor(vec2((wp.x+wp.z)*.37,wp.y*.48))));c=mix(col*.45,warmth*(.85-.26*goods-.26*shelf)+.035*sin((wp.x+wp.z)*2.4+wp.y),glass);}
  else if(mat>6.5&&mat<7.5){float wave=sin(wp.z*4.+tick*2.+3.*sin(wp.x*.09))+sin(wp.z*9.+tick);c+=vec3(.04,.27,.35)*smoothstep(.4,1.85,wave)*(.4+.6*sin(wp.x*.08)*sin(wp.x*.08));}
