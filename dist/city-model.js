@@ -21,7 +21,7 @@ const KuroMap=(()=>{
  {id:'circuit',name:'Halo Grand Prix',area:'Halo Park',x:Circuit.x,z:Circuit.z+122,mark:'R',color:'#ff9960'},
  {id:'glasswater',name:'Glasswater Conservatory',area:'Glasswater',x:-684,z:-138,mark:'G',color:'#93cf9b'},
  {id:'beacon',name:'Beacon Steps Lookout',area:'Beacon Steps',x:-612,z:294,mark:'B',color:'#c5b8ec'});
- places.push(Estate.home);
+ places.push(Estate.home,Estate.airfield,Estate.marina);
  places.push({id:'commons',name:'Skyline Commons',area:'Halo Park',x:-396,z:-156,mark:'P',color:'#a5e694'});
  places.push({id:'marina',name:'Riverglass Marina',area:'Riverwalk',x:-52,z:89,mark:'≈',color:'#5ce4cf'});
  const area=(x,z)=>x>=-72&&x<303&&z>=75&&z<=139?"Riverglass":x< -504?(z>220?'Beacon Steps':z<0?'Glasswater':x> -576?'Tidecross':'Copperbell'):x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
@@ -176,6 +176,7 @@ const CityModel=(()=>{
  }
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
  if(i===-3&&(j===4||j===5))return;
+ if(Estate.annexBlock(i,j))return;
  if(j===1&&i>=-1){
  for(const bank of [bz+9,bz+63]){q(m,cx,bank,72,18,.02,palette.pave,5);for(const k of [-18,18]){bench(m,cx+k,bank,1);light(m,cx+k+4,bank,1)}}
  for(const z of [90,126])m.quad([bx,.025,z],[bx+72,.025,z],[bx+72,-1.3,z],[bx,-1.3,z],C('#465761'));
@@ -290,7 +291,7 @@ const CityModel=(()=>{
    ringMesh(m,x,-4,z,135+i%5*15,88+i%4*16,21,14,22+(i*19)%61,C(i%2?'#516b67':'#566e70'),9,a)}
   return m.bake()
  }
- function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit),Estate.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);canopy=Waterfront.build(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
+ function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit),Estate.build(kit),...Estate.buildAnnex(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);canopy=Waterfront.build(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
  for(const shirt of ['#365467','#bc735a','#7d7291','#487568','#c4aa6d','#567785']){
@@ -328,6 +329,10 @@ const CityModel=(()=>{
   traffic.push({cx,cz,t:rand()*245,v:5+rand()*4,kind:n%5,rad:32.1,dir:1,trafficId:2000+n});
   for(let k=0;k<4;k++)people.push({cx,cz,t:k*48+n*11,speed:.74+rand()*.72,body:1+(n+k)%5,stride:rand()*5,rad:27,dir:k%2?1:-1,id:3000+n*4+k})}
  for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(Circuit.inside(list[i].cx,list[i].cz))list.splice(i,1);
+ for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--){
+  const {cx,cz}=list[i];
+  if(Estate.annexBlock(Math.floor(cx/72),Math.floor(cz/72)))list.splice(i,1);
+ }
  for(const list of [traffic,people])for(let i=list.length-1;i>=0;i--)if(list[i].cx< -504&&list[i].cz< -288)list.splice(i,1);
  Circuit.paddock.forEach((car,design)=>parked.push({...car,design,kind:7,v:0,yaw:0}));
  for(let i=-7;i<=-5;i++)for(let j=-3;j<=-2;j++)for(let k=0;k<3;k++){
@@ -432,7 +437,7 @@ const CityModel=(()=>{
   return depth+r>0&&depth-r<limit&&side<Math.max(0,depth)*cam.w/(cam.h*cam.lens)+r*1.7&&vertical<Math.max(0,depth)/cam.lens+r*1.6};
 
  if(state.raceGate){for(const lane of [-8.6,8.6]){const g=Circuit.pos(state.raceGate*Math.PI/8,lane);R.halo([g.x,3,g.z],2,"188,255,82",.95,1)}}
- if(air||state.boat||state.swim||p.x>230)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,184)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
+ if(air||state.boat||state.swim||p.x>230||p.z>320)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,184)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
  for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
   const range=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78);const far=c.far=range>(R.accelerated?155:90)+(c.far?-12:12);
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}

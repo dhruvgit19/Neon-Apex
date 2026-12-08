@@ -358,6 +358,10 @@ const City=(()=>{
  rect(estate.x,estate.z,estate.width,estate.depth,'#665344');
  rect(-211,418,62,53,'#a78763');rect(-209,348,65,25,'#a78763');
  rect(Estate.gate.x-7,Estate.gate.z+2,14,4,'#eac277');
+ const inlet=Estate.inlet,runway=Estate.runway;
+ rect(inlet.west,432,inlet.east-inlet.west,432-inlet.mouth-12,'#216577');
+ rect(runway.west,runway.z+runway.width/2,runway.east-runway.west,runway.width,'#65747d');
+ rect(runway.west,runway.z+1,runway.east-runway.west,2,'#bac9cf');
  for(const pad of Estate.pads){rect(pad.x-9,pad.z+9,18,18,'#827958');pt(pad.x,pad.z,'#ffe2a0',full?2:3)}
  rect(-72,126,375,36,'#216577');for(let x=0;x<=288;x+=72)rect(x-7,144,14,72,'#83939a');
  for(const b of Waterfront.fleet)pt(b.x,b.z,'#ffd79e',full?2.8:4);

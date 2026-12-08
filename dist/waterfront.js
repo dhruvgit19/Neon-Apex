@@ -1,7 +1,11 @@
 // River coordinates are shared by the banks, chart, boarding and navigation.
 const Waterfront=(()=>{
  const fleet=[['Ripple Jet',3,1.35,29,'#44d5b0'],['Kestrel Runabout',7,2.6,24,'#f16549'],['Luna Sport Yacht',13,4,19,'#c8d6e4'],['Aurora Flybridge',21,5.8,15,'#69869c'],['Solstice Cruise',44,9,10,'#fcf0d5']].map(([name,length,beam,max,color],i)=>({name,length,beam,max,color,x:[-52,24,100,176,246][i],z:90+beam/2+.4,yaw:Math.PI/2,v:0}));
- const water=(x,z)=>x>=-72&&x<=1150&&((z>90&&z<126)||(x>303&&Math.abs(z)<430));
+ fleet.push(...Estate.yachts.map(y=>({...y})));
+ const pier=(x,z)=>x>=-223.15&&x<=-218&&Estate.yachts.some(y=>Math.abs(z-y.z)<1.6);
+ const water=(x,z)=>!pier(x,z)&&((x>=-72&&x<=1150&&((z>90&&z<126)||(x>303&&z>-430&&z<700)))
+  ||(x>=Estate.inlet.west&&x<=Estate.inlet.east&&z>Estate.inlet.mouth+12&&z<=432)
+  ||(x>=-720&&x<=1150&&z>432&&z<700));
  const profile=[[72,0],[76,.65],[84,5.2],[92,9.75],[96,10.4],[120,10.4],[124,9.75],[132,5.2],[140,.65],[144,0]];
  const spans=profile.slice(1).map(([z],i)=>[profile[i][0],z]);
  function deck(x,z){const axis=Math.round(x/72)*72;

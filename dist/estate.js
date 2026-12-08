@@ -2,6 +2,20 @@
 const Estate=(()=>{
  const home={id:'estate',name:'Vesper Crest Palace',area:'Vesper Ridge',keywords:'mansion estate home residence',x:-180,z:298,mark:'H',color:'#ffd18f'};
  const grounds={x:-216,z:424,width:72,depth:136};
+ const airfield={id:'estate-airfield',name:'Vesper Private Airfield',area:'Vesper Ridge',x:-96,z:351,mark:'✈',color:'#b8e9ff',keywords:'mansion palace runway hangar planes'};
+ const marina={id:'estate-marina',name:'Vesper Yacht Quay',area:'Vesper Ridge',x:-217,z:331,mark:'≈',color:'#80eadc',keywords:'mansion palace dock yachts riverfront'};
+ const inlet={west:-277,east:-218,mouth:288};
+ const runway={west:-104,east:68,z:399,width:56};
+ const aircraft=[
+  {kind:'fighter',name:'Vesper F-9 · Fighter',x:-112,z:374,yaw:Math.PI/2,private:true},
+  {kind:'jet',name:'Vesper Sovereign · Luxury Jet',x:-112,z:400,yaw:Math.PI/2,private:true},
+  {kind:'regional',name:'Vesper Royal Shuttle',x:-112,z:421,yaw:Math.PI/2,size:1.45,private:true}
+ ];
+ const yachts=[
+  {name:'Vesper Pearl',length:14,beam:4,max:20,color:'#ece5d3',x:-230.5,z:322,yaw:-Math.PI/2,v:0},
+  {name:'Crest Sovereign',length:22,beam:5.8,max:16,color:'#9bb5ce',x:-234.5,z:345,yaw:-Math.PI/2,v:0}
+ ];
+ const annexBlock=(i,j)=>(j===4||j===5)&&i>=-4&&i<=0;
  const suite={name:'Owner’s suite',x:-198,z:335},garage={name:'Private garage',x:-153,z:325};
  const pads=[{x:-202,z:310},{x:-157,z:303}];
  const doors=[
@@ -112,7 +126,8 @@ const Estate=(()=>{
   fence(-180,424,70,true);
   for(const side of [-1,1]){
    const edge=gate.x+side*35;
-   fence(edge,357,134,false);
+   if(side<0){fence(edge,307.5,35,false);fence(edge,382.5,83,false)}
+   else{fence(edge,297,14,false);fence(edge,372,104,false)}
    fence(gate.x+side*22.15,gate.z,25.7,true);
    for(const z of [291,315,339,363,387,411,424]){
     wall(edge,z,1.65,1.65,4.05);
@@ -143,11 +158,18 @@ const Estate=(()=>{
   q(m,-180,336,60,25,.055,stone);
   for(const x of [-208,-187,-173,-145]){tree(m,x,293,.9);light(m,x,296)}
   for(const side of [-1,1]){
-   const x=-180+side*5.8;wall(x,316,1.25,1.35,7.8,ink);
-   box(m,x,6.2,315.3,.24,1.3,.13,brass,3);
+   const x=-180+side*10.8;
+   for(const dz of [-3,3]){
+    wall(x,316+dz,1.45,1.55,9.4,stone);
+    box(m,x,9.3,316+dz,1.85,.32,1.95,brass);
+   }
+   box(m,x,6.2,312.17,.24,1.3,.13,brass,3);
   }
-  box(m,-180,7.3,316,13.3,.55,3.2,stone);
-  box(m,-180,7.21,314.38,12.8,.12,.10,brass,3);
+  box(m,-180,9.65,316,25,.65,8.3,stone);
+  box(m,-180,10.32,316,23.7,.28,7.6,ink);
+  box(m,-180,9.81,311.82,24,.15,.13,brass,3);
+  q(m,-180,310.7,20,21,.062,C('#d8c4a1'));
+  for(const side of [-1,1])q(m,-180+side*9.7,309,.2,17,.069,brass);
   for(const {x,z} of pads){
    q(m,x,z,19,18,.067,ink);
    for(const side of [-1,1]){
@@ -278,5 +300,49 @@ const Estate=(()=>{
   tree(m,-212,361,.85);light(m,-212,358);
   return {x:-180,z:356,r:84,h:16,mesh:m.bake()};
  }
- return {home,grounds,gate,suite,garage,pads,bays,build,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
+ function buildAnnex({R,C,box,q,solid,light}){
+  const coast=new R.Mesh(),cream=C('#d0bf9f'),dark=C('#273846'),water=C('#26576a'),gold=C('#dcaa62');
+  for(let z=294;z<432;z+=12){
+   q(coast,-282.5,z,11,12,.015,C('#587362'));
+   q(coast,-217,z,2,12,.028,cream);
+   q(coast,(inlet.west+inlet.east)/2,z,inlet.east-inlet.west,12,-1.18,water,7);
+  }
+  q(coast,-247.5,294,59,12,.031,C('#658775'));
+  for(const z of [314,329,354,367])light(coast,-212.2,z);
+  for(const z of [315,329,334,355])box(coast,-218,.05,z,.25,.72,.31,gold);
+  for(const {z} of yachts){
+   box(coast,-220.5,-.48,z,5.3,.49,3.2,C('#876d58'));
+   for(const x of [-222.7,-219.2])for(const side of [-1,1])
+    box(coast,x,-1.19,z+side*1.44,.24,1.57,.24,gold);
+  }
+  for(let z=306;z<=426;z+=12){
+   coast.quad([-218,.08,z-6],[-218,.08,z+6],[-218,-1.18,z+6],[-218,-1.18,z-6],C('#7b807c'));
+  }
+  const air=new R.Mesh(),asphalt=C('#303c46'),mark=C('#f2eae0'),green=C('#4d695d');
+  for(let x=-135;x<72;x+=18)for(let z=294;z<432;z+=12)q(air,x,z,18,12,.014,green);
+  q(air,-113,312,62,10,.039,asphalt,4);
+  q(air,-94,342,12,59,.04,asphalt,4);
+  q(air,-94,375,12,88,.039,asphalt,4);
+  q(air,-78,397,132,70,.032,C('#566470'));
+  q(air,(runway.west+runway.east)/2,runway.z,runway.east-runway.west,runway.width,.052,asphalt,4);
+  for(let x=-91;x<61;x+=13)q(air,x,runway.z,7,.32,.065,mark);
+  for(const side of [-1,1]){
+   q(air,-18,runway.z+side*27,172,.24,.065,mark);
+   for(let x=-98;x<=68;x+=10)box(air,x,.064,runway.z+side*28.3,.36,.19,.36,gold,3);
+   for(let i=0;i<5;i++)q(air,side<0?-99:63,runway.z+(i-2)*4,4,.85,.067,mark);
+  }
+  for(const plane of aircraft){
+   const z=plane.z,h=z===421?9.5:8,width=z===421?20:18;
+   const wall=(x,zz,w,d)=>{box(air,x,.08,zz,w,h,d,cream);solid(x,zz,w,d,h)};
+   wall(-128,z,1,width);for(const side of [-1,1])wall(-117,z+side*(width/2),22,.58);
+   box(air,-117,h+.08,z,23,.65,width+1.15,dark);
+   box(air,-117,h+.76,z,21,.23,width-1,cream);
+   box(air,-105.65,h-.31,z,.21,.25,width-1,gold,3);
+   q(air,-117,z,22,width-.6,.045,asphalt);
+   q(air,-100,z,12,.32,.068,gold);
+  }
+  for(const z of [320,344,356])light(air,-121,z);
+  return [{x:-247,z:360,r:84,h:8,mesh:coast.bake(true)},{x:-36,z:360,r:134,h:12,mesh:air.bake(true)}];
+ }
+ return {home,grounds,gate,suite,garage,pads,bays,airfield,marina,inlet,runway,aircraft,yachts,annexBlock,build,buildAnnex,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
 })();
