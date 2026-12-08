@@ -40,6 +40,12 @@ const StreetPhysics=(()=>{
  function bodyFree(model,o,p){
   const h=hull(p,o.kind),limit=h.r+1;
   if(p.x-h.r< -719||p.x+h.r>303||p.z-h.r< -431||p.z+h.r>431)return false;
+  if(p.z>=87&&p.z<=129&&p.x>=-75){
+   for(const side of [-1,1])for(const end of [-1,1]){
+    const x=p.x+side*h.w*h.c+end*h.d*h.s,z=p.z-side*h.w*h.s+end*h.d*h.c;
+    if(Waterfront.water(x,z)&&!Waterfront.deck(x,z))return false;
+   }
+  }
   for(const b of model.nearbyObstacles(p.x,p.z,limit)){if(Math.abs(b.x-p.x)>b.w+limit||Math.abs(b.z-p.z)>b.d+limit)continue;
    if(overlaps(h,b))return false}
   return !hit(o,p,o.kind,0,h);

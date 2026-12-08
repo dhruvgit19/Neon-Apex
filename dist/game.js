@@ -20,6 +20,7 @@ function soundPanel(back=close){
 $('#audio').onclick=()=>soundPanel();setAudio();audioMix();
 
 const startingDistricts=[
+ {name:Estate.home.name,description:"Private mansion · garage & helipads",place:"estate"},
  {name:'Riverglass Marina',description:'Yachts & river promenade',place:'marina'},
  {name:'Lantern Ward',description:'Night market & street life',place:'market'},
  {name:'Kuro Bay Airport',description:'Departures, runway & flight',place:'airport'},

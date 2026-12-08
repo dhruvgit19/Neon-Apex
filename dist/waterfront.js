@@ -2,9 +2,14 @@
 const Waterfront=(()=>{
  const fleet=[['Ripple Jet',3,1.35,29,'#44d5b0'],['Kestrel Runabout',7,2.6,24,'#f16549'],['Luna Sport Yacht',13,4,19,'#c8d6e4'],['Aurora Flybridge',21,5.8,15,'#69869c'],['Solstice Cruise',44,9,10,'#fcf0d5']].map(([name,length,beam,max,color],i)=>({name,length,beam,max,color,x:[-52,24,100,176,246][i],z:90+beam/2+.4,yaw:Math.PI/2,v:0}));
  const water=(x,z)=>x>=-72&&x<=1150&&((z>90&&z<126)||(x>303&&Math.abs(z)<430));
+ const profile=[[72,0],[76,.65],[84,5.2],[92,9.75],[96,10.4],[120,10.4],[124,9.75],[132,5.2],[140,.65],[144,0]];
+ const spans=profile.slice(1).map(([z],i)=>[profile[i][0],z]);
  function deck(x,z){const axis=Math.round(x/72)*72;
  if(axis<0||axis>288||Math.abs(x-axis)>7||z<=72||z>=144)return 0;
- return Math.min(1,(z-72)/20,(144-z)/20)*10.4}
+ for(let i=1;i<profile.length;i++){
+  const [b,h]=profile[i];if(z<=b){const [a,y]=profile[i-1];return y+(h-y)*(z-a)/(b-a)}
+ }
+ return 0}
  function nearby(p){return fleet.find(b=>{const dx=p.x-b.x,dz=p.z-b.z;
  return Math.abs(dx*Math.sin(b.yaw)+dz*Math.cos(b.yaw))<b.length*.48+2&&Math.abs(dx*Math.cos(b.yaw)-dz*Math.sin(b.yaw))<b.beam*.5+3})}
  function fits(b,x,z,yaw){for(const k of [-.48,0,.48])for(const j of [-.5,.5]){
@@ -23,5 +28,5 @@ const Waterfront=(()=>{
  else for(let d=0;d<(i===4?4:i>=2?2:1);d++){let y=h+d*w*.24,width=w*(.74-.09*d),depth=l*(.59-.07*d);box(m,0,y,-l*.05,width,w*.2,depth,C('#dce3dc'));box(m,0,y+w*.06,-l*.05,width+.025,w*.10,depth+.025,C('#25475d'));box(m,0,y+w*.2,-l*.05,width*1.05,w*.04,depth*1.04,C('#e8e5d5'))}
  b.mesh=m.bake()}
  const m=new R.Mesh();for(let i=0;i<20;i++){const a=i*Math.PI/10,b=(i+1)*Math.PI/10,edge=t=>[3.2*Math.cos(t),2.9,1.9*Math.sin(t)];m.tri(edge(a),edge(b),[0,4.15,0],C(i%4<2?'#ff854e':'#e9e5cf'));if(i%3===0){const e=edge(a);m.tri(e,[e[0]+.035,e[1],e[2]],[Math.sign(e[0])*.22,1.35,0],C('#e9dcc2'))}}return m.bake()}
- return {deck,fleet,water,nearby,sail,build};
+ return {spans,deck,fleet,water,nearby,sail,build};
 })();

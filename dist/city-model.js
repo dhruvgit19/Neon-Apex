@@ -21,11 +21,12 @@ const KuroMap=(()=>{
  {id:'circuit',name:'Halo Grand Prix',area:'Halo Park',x:Circuit.x,z:Circuit.z+122,mark:'R',color:'#ff9960'},
  {id:'glasswater',name:'Glasswater Conservatory',area:'Glasswater',x:-684,z:-138,mark:'G',color:'#93cf9b'},
  {id:'beacon',name:'Beacon Steps Lookout',area:'Beacon Steps',x:-612,z:294,mark:'B',color:'#c5b8ec'});
+ places.push(Estate.home);
  places.push({id:'marina',name:'Riverglass Marina',area:'Riverwalk',x:-52,z:89,mark:'≈',color:'#5ce4cf'});
  const area=(x,z)=>x>=-72&&x<303&&z>=75&&z<=139?"Riverglass":x< -504?(z>220?'Beacon Steps':z<0?'Glasswater':x> -576?'Tidecross':'Copperbell'):x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
  for(const station of AirportArt.stations){
   if(station.x===57 && station.z===207) continue;
-  places.push({id:'metro-'+station.x,name:station.name+' Station',area:area(station.x,station.z),x:station.x,z:station.z,mark:'M',color:'#56dace'});
+  places.push({id:'metro-'+(station.name==='Azure Quay'?286:station.x),name:station.name+' Station',area:area(station.x,station.z),x:station.x,z:station.z,mark:'M',color:'#56dace'});
  }
  for(const v of [Lantern.contact,Lantern.shop,Lantern.garage,Lantern.home,Lantern.drop])places.push(Object.assign(v,{area:area(v.x,v.z),mark:v===Lantern.contact?'!':v===Lantern.home?'A':v===Lantern.garage?'W':v===Lantern.shop?'S':'D',color:'#ffd184'}));
  return {block,places,area}
@@ -133,16 +134,18 @@ const CityModel=(()=>{
   }
  }
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
+ if(i===-3&&j===4)return;
  if(j===1&&i>=-1){
  for(const bank of [bz+9,bz+63]){q(m,cx,bank,72,18,.02,palette.pave,5);for(const k of [-18,18]){bench(m,cx+k,bank,1);light(m,cx+k+4,bank,1)}}
  for(const z of [90,126])m.quad([bx,.025,z],[bx+72,.025,z],[bx+72,-1.3,z],[bx,-1.3,z],C('#465761'));
- const axis=bx+72;
- for(const [a,b] of [[72,92],[92,124],[124,144]]){
- const y=Waterfront.deck(axis,a)+.09,h=Waterfront.deck(axis,b)+.09;
- const strip=(l,r,offset,col)=>m.quad([axis+l,y+offset,a],[axis+r,y+offset,a],[axis+r,h+offset,b],[axis+l,h+offset,b],C(col));
- strip(-7,7,0,'#37444f');strip(-.08,.08,.025,'#d6b868');
- for(const side of [-1,1]){strip(side*5.4,side*7,.12,'#92a0a4');m.quad([axis+side*7,y-.45,a],[axis+side*7,h-.45,b],[axis+side*7,h+.65,b],[axis+side*7,y+.65,a],C('#576b76'))}}
- q(m,cx,108,72,36,-1,C('#22566b'),7);chunks.push({x:cx,z:cz,r:54,h:12,mesh:m.bake()});return}
+ const axis=bx+72,bridge=new R.Mesh();
+ for(const [a,b] of Waterfront.spans){
+ const y=Waterfront.deck(axis,a)+.045,h=Waterfront.deck(axis,b)+.045;
+ const strip=(l,r,offset,col)=>bridge.quad([axis+l,y+offset,a],[axis+r,y+offset,a],[axis+r,h+offset,b],[axis+l,h+offset,b],C(col));
+ strip(-5.5,5.5,0,'#37444f');strip(-.08,.08,.023,'#d6b868');
+ for(const side of [-1,1]){strip(side*5.5,side*7,.09,'#92a0a4');bridge.quad([axis+side*7,y-.3,a],[axis+side*7,h-.3,b],[axis+side*7,h+.66,b],[axis+side*7,y+.66,a],C('#6e8793'));}}
+ chunks.push({x:axis,z:108,r:38,h:11,mesh:bridge.bake()});
+ q(m,cx,108,72,36,-1,C('#22566b'),7);chunks.push({x:cx,z:cz,r:55,h:6,mesh:m.bake(true)});return}
  if(Circuit.inside(cx,cz))return;
  if(j===-4&&i>=-7&&i<=-5){
  q(m,cx,cz,72,72,.01,C('#657f70'));
@@ -241,7 +244,7 @@ const CityModel=(()=>{
    ringMesh(m,x,-4,z,135+i%5*15,88+i%4*16,21,14,22+(i*19)%61,C(i%2?'#516b67':'#566e70'),9,a)}
   return m.bake()
  }
- function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);canopy=Waterfront.build(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
+ function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit),Estate.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);canopy=Waterfront.build(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
  for(const shirt of ['#365467','#bc735a','#7d7291','#487568','#c4aa6d','#567785']){
@@ -256,7 +259,7 @@ const CityModel=(()=>{
   box(m,0,.18,0,w,h*.69,d,C(['#799f91','#d7a337','#75909e','#418d90','#a06b59','#91a5b0','#576c5a'][i]));
   box(m,0,h*.69,0,w*.83,h*.37,d*.62,palette.dark);proxyCars.push(m.bake())}
  const t=new R.Mesh();for(let i=0;i<3;i++){let x=i*10;box(t,x,0,0,9.6,2.25,3,C('#a9bec2'));box(t,x,1.2,-1.52,8.6,.64,.04,C('#39718a'));box(t,x,1.2,1.52,8.6,.64,.04,C('#39718a'));box(t,x,.56,0,9.62,.15,3.05,palette.blue,3)}train=t.bake();
- const stations=[[-5.5,1.8,0,0],[6,-16,1,Math.PI],[-7,-30,2,0],[-78,101,0,0],[142,-8,1,Math.PI*.5],[286,85,2,0],[-150,-96,1,0],[63,196,0,0],[80,-145,2,Math.PI/2]];
+ const stations=[[-5.5,1.8,0,0],[6,-16,1,Math.PI],[-7,-30,2,0],[-78,101,0,0],[142,-8,1,Math.PI*.5],[275,85,2,0],[-150,-96,1,0],[63,196,0,0],[80,-145,2,Math.PI/2]];
  stations.forEach(([x,z,kind,yaw])=>parked.push({x,z,yaw,kind,v:0}));const paints=[1,2,3,4,5];
  for(let i=0;i<64;i++){for(let j=0;j<(i===28?4:2);j++){const gx=i%8-4,gz=Math.floor(i/8)-4;people.push({cx:gx*72+36,cz:gz*72+36,t:rand()*203,speed:1+rand()*.60,body:choice(paints),stride:rand()*6,rad:25.5+rand()*2.5,dir:rand()>.45?1:-1})}}
  for(let i=0;i<48;i++){let gx=i%8-4,gz=Math.floor(i/8)-3;traffic.push({cx:gx*72+36,cz:gz*72+36,t:rand()*245,v:5+rand()*5,kind:[0,1,2,3,4,8,9,10][i%8],rad:32.1,dir:1})}
@@ -338,7 +341,7 @@ const CityModel=(()=>{
  function playerWalk(p,time,sidewalk){
   const body=bodies[0],pace=p.anim,jump=Math.min(1,p.lift*2.7),phase=p.stride;
   const hipY=.80-.035*pace+.022*pace*Math.abs(Math.sin(phase))+.009*Math.sin(time*3.1);
-  const lean=-.09*pace+.04*jump,base=(sidewalk?.18:.015)+p.lift+(p.lift>4?0:Waterfront.deck(p.x,p.z));
+  const lean=-.09*pace+.04*jump,base=(sidewalk&&Waterfront.deck(p.x,p.z)===0?.18:.04)+p.lift+(p.lift>4?0:Waterfront.deck(p.x,p.z));
   const pose=poseAt(p.x,base,p.z,p.yaw);
   object(body.torso,...pose.point([0,hipY-.85*Math.cos(lean),.85*Math.sin(lean)]),p.yaw,1,lean);
   for(const side of [-1,1]){

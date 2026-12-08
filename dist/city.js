@@ -17,13 +17,23 @@ const City=(()=>{
   panel('ward','<div class="eyebrow"><b></b>'+tag+'</div><h2>'+title+'</h2><p>'+line+'</p>',actions);
  }
  function wardDoor(){
-  if(s.aircraft||p.lift>1)return null;
+  if(s.aircraft||s.boat||s.swim||s.chute||p.lift>1)return null;
+  if(!s.driven&&distance(p,Estate.suite)<4)return Estate.suite;
+  if(s.driven&&distance(p,Estate.garage)<10&&Math.abs(s.driven.v)<1)return Estate.garage;
   if(s.driven)return distance(p,Lantern.garage)<8&&Math.abs(s.driven.v)<1?Lantern.garage:null;
   return [Lantern.contact,Lantern.shop,Lantern.garage,Lantern.home].find(v=>distance(p,v)<3.8);
  }
  function wardUse(){
   const door=wardDoor();if(!door||phase!=='city')return;
   const back=['Back to the street',resumeCity];
+  if(door===Estate.suite){wardPanel('VESPER CREST ESTATE','Owner’s suite','Rest to restore health and save your progress at home.',[['Rest and save',()=>{health=100;vitals();persist();resumeCity();toast('Rested at Vesper Crest')}],['Keep exploring',resumeCity]]);return}
+  if(door===Estate.garage){wardPanel('VESPER CREST ESTATE','Private garage','Store your current vehicle in one of six marked bays.',[['Store vehicle',()=>{
+   resumeCity();const car=s.driven;if(!car)return;
+   StreetPhysics.rebuild(model,bureau.units,p,car,false);
+   const bay=Estate.bays.find(v=>StreetPhysics.bodyFree(model,car,v)&&model.free(v.x+2.9,v.z,.45)&&!StreetPhysics.hit(car,{x:v.x+2.9,z:v.z,yaw:0},-1));
+   if(!bay){toast('No clear bay for this vehicle');return}
+   Object.assign(car,bay,{v:0});s.driven=null;Object.assign(p,{x:bay.x+2.9,z:bay.z,yaw:0,lift:0});persist();refresh(true);toast('Vehicle stored at Vesper Crest');
+  }],['Back to the garage',resumeCity]]);return}
   if(door===Lantern.contact){
    if(story==='done'){wardPanel('YORU NIGHT MARKET','Mika','“They played the broadcast at dawn. Half the market stopped to listen. You made that happen.”',[back]);return}
    if(underway()){wardPanel('YORU NIGHT MARKET','Mika',Lantern.lines[story],[back]);return}
@@ -187,6 +197,7 @@ const City=(()=>{
  if(Array.isArray(data.tank)&&data.tank.length===3&&data.tank.every(Number.isFinite)&&model.free(data.tank[0],data.tank[1],1.7))[tank.x,tank.z,tank.yaw]=data.tank;
  credits=Math.max(0,Number(data.credits)||0);deliveries=Math.max(0,Number(data.deliveries)||0);discovered=new Set(Array.isArray(data.seen)?data.seen.filter(known):[]);job=known(data.job)?.id||null;atlasTarget=known(data.target)?.id||null;
  if(Array.isArray(data.cars))data.cars.slice(0,model.parked.length).forEach((pose,i)=>{if(Array.isArray(pose)&&pose.length===3&&pose.every(Number.isFinite)&&model.free(pose[0],pose[1],1.19)){const c=model.parked.filter(c=>c.kind!==6&&!c.pitSpare)[i];if(!c)return;
+ if(pose[0]===286&&pose[1]===85&&c.kind===2){[c.x,c.z,c.yaw]=[275,85,pose[2]];return}
  if(c.kind===7&&((pose[1]<-35&&pose[1]>-55&&Math.abs(pose[0]-Circuit.x)<20)||model.nearbyObstacles(pose[0],pose[1],2).some(o=>Math.abs(o.x-pose[0])<o.w+1.2&&Math.abs(o.z-pose[1])<o.d+2.4)))return;[c.x,c.z,c.yaw]=pose}});
  if(Number.isFinite(data.x)&&Number.isFinite(data.z)&&model.free(data.x,data.z,.42)){p.x=data.x;p.z=data.z}
  if(Number.isFinite(data.yaw))p.yaw=s.look=data.yaw;
@@ -226,7 +237,7 @@ const City=(()=>{
   if(s.aircraft){if(craft.y>.25||craft.v>3){toast('Land and reduce throttle to exit');return}
    let out=null;for(const side of [1,-1]){let x=craft.x+Math.cos(craft.yaw)*side*4,z=craft.z-Math.sin(craft.yaw)*side*4;if(model.free(x,z,.45)){out={x,z};break}}if(!out){toast('Taxi to a clear spot to exit');return}
    Object.assign(p,out,{lift:0,vy:0});craft.v=craft.power=0;s.aircraft=null;NeonAudio.flight(null,0,0);toast('On foot')
-  }else{if(bureau.status().stars===0)bureau.report(2,'Unauthorized aircraft');s.aircraft=craft;s.weapon=0;Object.assign(p,{x:craft.x,z:craft.z,lift:craft.y,yaw:craft.yaw});s.look=craft.yaw;toast(!Aviation.rotorcraft(craft)?'Throttle up, then hold climb above 70 km/h':'Hold climb to lift off',5)}
+  }else{if(!craft.private&&bureau.status().stars===0)bureau.report(2,'Unauthorized aircraft');s.aircraft=craft;s.weapon=0;Object.assign(p,{x:craft.x,z:craft.z,lift:craft.y,yaw:craft.yaw});s.look=craft.yaw;toast(!Aviation.rotorcraft(craft)?'Throttle up, then hold climb above 70 km/h':'Hold climb to lift off',5)}
   clearInput();persist();refresh(true);return
  }
  if(s.driven){const car=s.driven;if(Math.abs(car.v)>5){toast('Slow down to exit');return}let out=null;for(let [dx,dz] of [[2,0],[-2,0],[0,-3.5],[0,3.5]]){let x=car.x+Math.cos(car.yaw)*dx+Math.sin(car.yaw)*dz,z=car.z-Math.sin(car.yaw)*dx+Math.cos(car.yaw)*dz;if(model.free(x,z,.49)&&!StreetPhysics.hit(p,{x,z,yaw:car.yaw},-1)&&!model.people.some(a=>distance(model.route(a),{x,z})<.84)){out={x,z};break}}if(!out){toast('Move away from the wall to exit');return}
@@ -360,7 +371,7 @@ const City=(()=>{
  else if(p.x< -315&&p.x> -410&&p.z< -284&&p.z> -347&&!s.driven){$('#cityGoal').textContent=p.z>-303?'Departures · main entrance':p.z>-333?'Concourse · gates straight ahead':Math.sin(s.time*.8)>.12?'Apron beacon · scanning':'Apron beacon · clear'}}
  function updateActions(){
   const door=wardDoor(),button=$('#wardAction');button.hidden=!door;
-  if(door)button.textContent=(touch?'':'T · ')+(door===Lantern.contact?'Meet Mika':door.name);
+  if(door)button.textContent=(touch?'':'T · ')+(door===Lantern.contact?'Meet Mika':door===Estate.suite?'Rest and save':door===Estate.garage?'Store vehicle':door.name);
   const brief=$('#storyBrief');brief.hidden=story==='done'||(!underway()&&distance(p,Lantern.contact)>90&&story!=='failed');
   if(!brief.hidden)brief.querySelector('span').textContent=story==='delivery'&&!s.driven?'Pick up a road vehicle, then drive to East Quay.':Lantern.lines[story];
 

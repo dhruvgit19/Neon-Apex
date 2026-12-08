@@ -3,6 +3,7 @@ const Aviation=(()=>{
  const stands=[{kind:'jet',name:'Sora J-8',x:-385,z:-361,yaw:-Math.PI/2},{kind:'heli',name:'Kite H-4',x:-335,z:-362,yaw:0}];
  stands.push({kind:'fighter',name:'Vela F-9',x:115,z:404,yaw:Math.PI/2},{kind:'heavyheli',name:'Osprey H-12',x:181,z:337,yaw:Math.PI});
  stands.push({kind:'regional',name:'KuroLink 70 · Regional',x:-535,z:-341,yaw:Math.PI,size:1.8},{kind:'liner',name:'Bayline 260 · Widebody',x:-602,z:-342,yaw:Math.PI,size:3.2},{kind:'super',name:'Atlas 800 · Double deck',x:-672,z:-350,yaw:Math.PI,size:5.5});
+ for(const [i,pad] of Estate.pads.entries())stands.push({...pad,kind:'heli',name:'Vesper H-4 · Pad '+(i+1),yaw:Math.PI,private:true});
  const rotorcraft=a=>a.kind==='heli'||a.kind==='heavyheli';
  const fleet=stands.map(fresh);
  function fresh(s){return {...s,y:0,v:0,vy:0,bank:0,pitch:0,power:0,spin:0}}
