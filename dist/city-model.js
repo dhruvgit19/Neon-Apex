@@ -107,6 +107,30 @@ const CityModel=(()=>{
  for(let i=0;i<4;i++){let x=bx+18+i*10,z=bz+26;box(m,x,.85,z+.84,5.3,1.2,.09,C('#544457'));box(m,x,2.68,z-1.67,5.1,.087,.10,C('#ffe1a1'),3);box(m,x-1.56,.8,z-.84,1.16,.60,.75,C('#83979b'));for(let k=0;k<4;k++)ringMesh(m,x+.66,.83+k*.08,z-.96,.37,.28,.39,.31,.07,C('#dfd2b2'),10)}
  for(let j=0;j<3;j++){let z=bz+18+j*9;box(m,bx+38,5.3,z,45,.045,.06,palette.dark);for(let i=0;i<10;i++){let x=bx+17+i*4.5,y=4.12+.30*Math.abs(i-5)/5;box(m,x,y+.69,z,.043,5.32-y-.69,.043,palette.steel);ringMesh(m,x,y,z,.35,.35,.36,.36,.62,i%2?palette.gold:palette.pink,8);box(m,x,y+.61,z,.48,.12,.48,palette.dark)}}}
  function prism(m,x,z){const c=C('#406878');ringMesh(m,x,.3,z,10,10,8,8,60,c,8,.2);ringMesh(m,x,60,z,8,8,4.3,4.3,44,C('#527484'),8,.2);ringMesh(m,x,104,z,4.3,4.3,.34,.34,37,palette.blue,8,.2);for(let y=7;y<=86;y+=7){let a=10-y*.05;ringMesh(m,x,y,z,a,a,a,a,.29,palette.blue,8,.2)}solid(x,z,20,20,110)}
+ // The marquee spans the existing entrance. Shop fittings follow the stall counters.
+ function marketFront(m){
+  const rose=C('#ff348b'),ice=C('#33edff'),amber=C('#ffbd58'),metal=C('#231d37');
+  for(const x of [-38,-26]){
+   box(m,x,0.2,9.66,.14,4.3,.12,ice,3);
+   for(let k=0;k<4;k++)box(m,x,4.55+k*.45,10,1.6-k*.28,.22,.96,rose,3);
+  }
+  for(const y of [4.42,6.75])box(m,-32,y,9.55,12.8,.09,.12,rose,3);
+  for(let i=0;i<4;i++){
+   const x=-54+i*10,c=[ice,rose,amber,ice][i];
+   box(m,x,3.03,26,6.7,.13,4.5,c,3);
+   box(m,x,1.1,27.6,5.35,1.5,.15,metal);
+   for(let j=0;j<8;j++)box(m,x-2.25+j*.64,1.3,27.45,.4,.88,.09,j%3?amber:c,3);
+   for(let j=0;j<7;j++)box(m,x-2.6+j*.85,2.71,23.88,.78,.35,.1,j%2?metal:c);
+  }
+  // Stepped roofline and illuminated bays on the existing market tower.
+  for(let i=0;i<3;i++){const x=-48+i*13,h=[8,12,6][i],c=[rose,ice,amber][i];
+   box(m,x,0.22,41.4,12,h,2,metal);
+   for(let floor=0;floor<Math.floor(h/2);floor++)for(let bay=0;bay<6;bay++)
+    box(m,x-4.8+bay*1.9,1+floor*1.9,40.32,1.38,.9,.08,(floor+bay)%3?amber:c,3);
+   box(m,x,h+.2,41,12.5,.18,2,c,3);
+   poster(m,x,h+.45,41,10,2.5,[4,5,1][i]);
+  }
+ }
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
  if(Circuit.inside(cx,cz))return;
  // Divide ground into patches so the canvas renderer can see the near street too.
@@ -116,7 +140,7 @@ const CityModel=(()=>{
  for(let k=-3;k<=3;k++){q(m,bx+k*1.56,bz+8.55,.66,2.7,.034,C('#a3b8b7'));q(m,bx+8.55,bz+k*1.56,2.7,.66,.036,C('#a3b8b7'))}
  light(m,bx+8.1,bz+16,-1);light(m,bx+63.7,bz+50,1);bench(m,bx+25,bz+9.1);tree(m,bx+10,bz+48,.86);
  if((i+j)%2===0){palm(m,bx+61,bz+12,1.05);furniture(m,bx+19,bz+11,i-j)}
- if(market){for(let k of [-1,1])box(m,bx+40+k*6,.18,bz+10,.48,4.35,.5,palette.wood);box(m,bx+40,4.45,bz+10,13.6,.29,.75,palette.dark);poster(m,bx+40,4.69,bz+9.68,8.4,1.96,0);palm(m,bx+60,bz+17,1.24);palm(m,bx+12,bz+36,1.06);furniture(m,bx+56,bz+17,2);stalls(m,bx,bz);tower(m,bx+37,bz+50,42,19,24,1,0);tree(m,bx+15,bz+13,.85)}
+ if(market){marketFront(m);for(let k of [-1,1])box(m,bx+40+k*6,.18,bz+10,.48,4.35,.5,palette.wood);box(m,bx+40,4.45,bz+10,13.6,.29,.75,palette.dark);poster(m,bx+40,4.69,bz+9.68,8.4,1.96,0);palm(m,bx+60,bz+17,1.24);palm(m,bx+12,bz+36,1.06);furniture(m,bx+56,bz+17,2);stalls(m,bx,bz);tower(m,bx+37,bz+50,42,19,24,1,0);tree(m,bx+15,bz+13,.85)}
  else if(garden){q(m,cx,cz,48,48,.21,C('#36584b'));for(let k=0;k<11;k++)tree(m,bx+14+(k%4)*13,bz+15+Math.floor(k/4)*15,.85+rand()*.45);ringMesh(m,cx,.24,cz,6,6,6,6,.58,C('#778b8b'),16);ringMesh(m,cx,.82,cz,5.5,5.5,5.5,5.5,.03,C('#53aaba'),18);ringMesh(m,cx,.9,cz,1.2,1.2,.35,.35,5,C('#9cd0b6'),6)}
  else if(spire){prism(m,cx,cz);for(let k of [-1,1]){tree(m,cx+k*19,cz-17);bench(m,cx+k*14,cz-13)}}
  else if(area==='Azure Docks'){tower(m,cx,cz+9,43,24,14+rand()*16,2,2);for(let a=0;a<3;a++){let x=bx+18+a*12,z=bz+19;box(m,x,.2,z,9.6,3.5,6.8,a%2?C('#9e5e4c'):C('#3d7784'));for(let k=0;k<8;k++)box(m,x-4+k*1.1,.25,z-3.41,.12,3.35,.06,palette.steel);solid(x,z,9.6,6.8,3.7)}}
@@ -292,7 +316,13 @@ const CityModel=(()=>{
  object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else person(p.x,p.lift,p.z,p.yaw,0,p.stride,p.anim,Math.min(1,p.lift*2))}
  if(car&&car.kind===4)person(p.x,.14,p.z,p.yaw,0,0,0,.95);
  if(state.weapon&&!car){const a=state.look,cs=Math.cos(a),sn=Math.sin(a);object(emitter,p.x+cs*.26+sn*.28,p.lift+1.32,p.z-sn*.26+cs*.28,a)}
- R.end();R.effectFrame();for(const u of state.units||[])if(visible(u.x,u.z,6))R.halo([u.x,1.87,u.z],1.25,Math.sin(state.time*12)>0?'255,38,75':'55,120,255',.88);
+ R.end();R.effectFrame();const wet=Math.max(0,1-Math.hypot((p.x+32)/60,(p.z-15)/54,p.lift/32));
+ if(wet>0){
+  for(const x of [-38,-26]){R.halo([x,4.55,9.5],1.55,'255,39,134',wet*.85);R.halo([x,.24,9.2],4,'34,225,255',wet*.65,.24)}
+  const fx=document.querySelector('#effects'),g=fx.getContext('2d');g.save();g.strokeStyle='rgba(184,213,255,'+(.24*wet)+')';g.lineWidth=1;g.beginPath();
+  for(let i=0;i<95;i++){const x=((i*.618034+state.time*.036)%1)*fx.width,y=((i*.754878+state.time*(.64+i%4*.055))%1)*fx.height;g.moveTo(x,y);g.lineTo(x-2,y+7+i%7)}g.stroke();g.restore();
+ }
+ for(const u of state.units||[])if(visible(u.x,u.z,6))R.halo([u.x,1.87,u.z],1.25,Math.sin(state.time*12)>0?'255,38,75':'55,120,255',.88);
  if(state.shot&&state.shot.until>state.time){const v=R.project(state.shot.from),w=R.project(state.shot.to);if(v&&w){const g=document.querySelector('#effects').getContext('2d');g.strokeStyle=state.shot.color;g.lineWidth=3;g.beginPath();g.moveTo(v[0],v[1]);g.lineTo(w[0],w[1]);g.stroke();R.halo(state.shot.to,.62,'117,229,255',.85)}}for(let l of lamps){if(Math.hypot(l.x-p.x,l.z-p.z)<45&&visible(l.x,l.z,1)){R.halo([l.x,l.y,l.z],.47,'139,229,255',.58);R.halo([l.x,.1,l.z],1.84,'110,208,222',.14,.22)}}
  const carsNear=air?[]:car?[car]:parked.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<14);for(let c of carsNear){let y=c.kind===0?.72:.65,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw);for(let k of [-1,1]){let len=c.kind===0?2.05:types[c.kind].scale*(c.kind===1?2.53:2.86);R.halo([c.x+cs*k*.69-sn*len,y,c.z-sn*k*.69-cs*len],.38,'255,44,63',.6,.55)}}
  if(!R.accelerated){const overlay=document.querySelector('#effects'),g=overlay.getContext('2d');for(const s of signs){if(Math.hypot(s.x-p.x,s.z-p.z)>32)continue;const dx=cam.eye[0]-s.x,dz=cam.eye[2]-s.z;if(dx*(-Math.sin(s.side))+dz*(-Math.cos(s.side))<0)continue;const v=R.project([s.x,s.y,s.z]);if(!v||v[2]*s.h<7)continue;const size=Math.min(55,v[2]*s.h*.45);g.font='bold '+size+'px Arial';g.fillStyle='#ffefe1';g.textAlign='center';g.fillText(CityMaterials.signs[s.id][0],v[0],v[1]+size*.3,Math.min(v[2]*s.w,320))}}

@@ -32,6 +32,18 @@ const CityMaterials=(()=>{
  c=mix(col+(mat>.5&&mat<2.5?vec3(.07,.075,.08):vec3(0.)),c,1.-smoothstep(40.,190.,depth));float nearby=exp(-max(0.,depth)*.005);c*=mix(vec3(1.12,1.045,.99),vec3(.74,.80,.90),shade*nearby);
  if(mat<.5)c+=vec3(.019,.024,.034)*(1.-shade)*nearby;
  }
+ if(wp.x>-76.&&wp.x<6.&&wp.z>-13.&&wp.z<70.){
+  float zone=(1.-smoothstep(31.,42.,abs(wp.x+34.)))*(1.-smoothstep(31.,43.,abs(wp.z-27.)));
+  if(mat>3.5&&mat<5.5&&wp.y<.5){
+   float rip=sin(wp.z*18.+sin(wp.x*4.)+tick*2.)*.23+sin(wp.z*5.+wp.x*2.)*.38;
+   float v=wp.x+rip;vec3 glow=vec3(0.);
+   for(int i=0;i<5;i++){float k=float(i),dx=(v+54.-k*9.)/1.55;
+    glow+=mix(vec3(.04,.80,1.),vec3(1.,.08,.37),mod(k,2.))*exp(-dx*dx*.56);}
+   float shimmer=.45+.55*pow(.5+.5*sin(wp.z*21.+sin(wp.x*3.+tick)),2.);
+   c=mix(c,c*.42+glow*shimmer*exp(-abs(wp.z-12.)*.043),zone*.90);
+  }else if(mat<2.5)c*=mix(vec3(1.),vec3(.68,.64,.85),zone);
+  c=mix(c,vec3(.40,.22,.44),zone*.28*smoothstep(12.,90.,depth));
+ }
  float haze=1.-exp(-max(depth,0.)*mix(.0032,.00092,smoothstep(5.,95.,eye.y)));vec3 air=mix(vec3(.18,.235,.34),vec3(.28,.24,.35),clamp(wp.y*.005,0.,1.));gl_FragColor=vec4(mix(c,air,min(.94,haze)),1.);}`;
  return {signs,atlas,vertex,fragment}
 })();
