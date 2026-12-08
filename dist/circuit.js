@@ -1,6 +1,6 @@
 'use strict';
 const Circuit=(()=>{
- const x=-396,z=-72,lapTime=54;
+ const x=-396,z=72,lapTime=54;
  // Closed Catmull-Rom spline, resampled by distance for constant-speed rivals.
  const knots=[[0,120],[51,120],[78,111],[85,91],[70,68],[42,46],[31,26],[43,9],[71,-3],[81,-29],[80,-99],[65,-116],[46,-108],[40,-76],[17,-58],[-5,-70],[-34,-99],[-64,-111],[-83,-91],[-82,-38],[-65,-16],[-37,-8],[-22,14],[-36,37],[-65,54],[-81,82],[-70,110],[-47,120]];
  const samples=[],lengths=[0];
