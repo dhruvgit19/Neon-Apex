@@ -4,11 +4,79 @@ const Estate=(()=>{
  const grounds={x:-216,z:424,width:72,depth:136};
  const suite={name:'Owner’s suite',x:-198,z:335},garage={name:'Private garage',x:-153,z:325};
  const pads=[{x:-202,z:310},{x:-157,z:303}];
+ const doors=[
+  {name:'Owner’s suite door',x:-191,z:338.5,side:true,open:0},
+  {name:'Banquet hall door',x:-189,z:377,side:true,open:0},
+  {name:'Cinema door',x:-171,z:377,side:true,open:0},
+  {name:'Spa door',x:-181,z:402,side:false,open:0}
+ ];
+ let doorMesh;
+ const doorWidth=2.6;
+ const nearbyDoor=p=>doors.find(d=>Math.hypot(p.x-d.x,p.z-d.z)<2.65);
+ function toggleDoor(d,p){
+  if(d.target&&Math.abs(d.side?p.x-d.x:p.z-d.z)<.85)return false;
+  d.target=d.target?0:1;
+  return true;
+ }
+ function updateDoors(dt,p){
+  for(const d of doors){
+   if(!d.target&&Math.abs(d.side?p.x-d.x:p.z-d.z)<.72&&Math.abs(d.side?p.z-d.z:p.x-d.x)<1.75&&p.lift<3.4&&d.open>.05)d.target=1;
+   d.open+=Math.sign((d.target||0)-d.open)*Math.min(dt*2.7,Math.abs((d.target||0)-d.open));
+  }
+ }
+ function panelPose(d){
+  return {x:d.x+(d.side?0:d.open*doorWidth),z:d.z+(d.side?d.open*doorWidth:0)};
+ }
+ function doorObstacles(x,z,r){
+  return doors.filter(d=>Math.abs(d.x-x)<r+5&&Math.abs(d.z-z)<r+5).map(d=>({
+   ...panelPose(d),w:d.side?.13:doorWidth/2,d:d.side?doorWidth/2:.13,h:3.5,c:1,s:0,r:1.32
+  }));
+ }
+ function drawDoors(draw,visible){
+  for(const d of doors)if(visible(d.x,d.z,4,1.8)){
+   const pose=panelPose(d);
+   draw(doorMesh,pose.x,.12,pose.z,d.side?Math.PI/2:0);
+  }
+ }
  const bays=Array.from({length:12},(_,i)=>({x:-155+(i%2)*7,z:322+Math.floor(i/2)*8,yaw:0}));
  function build({R,C,q,box,solid,light,tree}){
   const m=new R.Mesh(),stone=C('#ded3bd'),ink=C('#26343e'),wood=C('#9c674a'),brass=C('#e8b566'),glass=C('#42697b');
   const wall=(x,z,w,d,h=4.6,col=stone)=>{box(m,x,.05,z,w,h,d,col);solid(x,z,w,d,h)};
   const furniture=(x,y,z,w,h,d,col)=>{box(m,x,y,z,w,h,d,col);solid(x,z,w,d,y+h)};
+  const panelling=C('#6c4640'),plaster=C('#c5b6a2');
+  function partition(fixed,min,max,side,door,height=8.1){
+   const segment=(a,b)=>{
+    if(b<=a)return;
+    const center=(a+b)/2,span=b-a,x=side?fixed:center,z=side?center:fixed;
+    wall(x,z,side?.42:span,side?span:.42,height,plaster);
+    for(const face of [-1,1]){
+     const px=x+(side?face*.235:0),pz=z+(side?0:face*.235);
+     box(m,px,.16,pz,side?.05:span,1.04,side?span:.05,panelling);
+     box(m,px,1.21,pz,side?.08:span,.11,side?span:.08,brass);
+     box(m,px,height-.37,pz,side?.09:span,.16,side?span:.09,stone);
+    }
+   };
+   if(!door){segment(min,max);return}
+   const center=side?door.z:door.x,half=doorWidth/2;
+   segment(min,center-half);segment(center+half,max);
+   box(m,door.x,3.52,door.z,side?.44:doorWidth,height-3.52,side?doorWidth:.44,plaster);
+   box(m,door.x,3.48,door.z,side?.66:doorWidth+.25,.22,side?doorWidth+.25:.66,brass);
+   for(const a of [-1,1]){
+    box(m,door.x+(side?0:a*(half+.08)),.09,door.z+(side?a*(half+.08):0),side?.66:.16,3.46,side?.16:.66,wood);
+    box(m,door.x+(side?a*.32:0),3.19,door.z+(side?0:a*.32),side?.08:.72,.12,side?.72:.08,brass,3);
+   }
+   q(m,door.x,door.z,side?1.12:doorWidth,side?doorWidth:1.12,.115,brass);
+  }
+  const leaf=new R.Mesh();
+  box(leaf,0,0,0,doorWidth,3.38,.22,wood);
+  for(const face of [-1,1]){
+   for(const x of [-.68,.68])for(const y of [.31,1.61]){
+    box(leaf,x,y,face*.125,1.04,1.06,.045,brass);
+    box(leaf,x,y+.06,face*.154,.92,.94,.052,panelling);
+   }
+   box(leaf,-1.08,1.25,face*.18,.11,.6,.12,brass);
+  }
+  doorMesh=leaf.bake();
   q(m,-180,324,72,72,.018,C('#52665e'));
   q(m,-180,306,62,29,.048,C('#869391'),5);
   q(m,-180,336,60,25,.055,stone);
@@ -30,8 +98,8 @@ const Estate=(()=>{
   // The floor plan has open doorways connecting the rooms and south terrace.
   wall(-209,335,1,24);wall(-169,337,1,20);wall(-199,347,20,1);wall(-173,347,18,1);
   wall(-201,323,15,1,5.4,glass);wall(-167,323,3.2,1,5.4,glass);
-  wall(-191,334,.6,4);wall(-191,344,.6,6);
-  wall(-201,330,12,.55);wall(-176,338,9,.6);
+  partition(-191,330,347,true,doors[0],5.08);
+  partition(330,-209,-191,false,null,5.08);wall(-176,338,9,.6);
   q(m,-200,338,15,16,.08,C('#725458'));
   furniture(-201,.1,342,5.3,.55,5.3,wood);
   box(m,-201,.65,342,5.1,.33,5,stone);
@@ -109,7 +177,13 @@ const Estate=(()=>{
     for(const s of [-1,1])box(m,-180+s*(w/2-.12),y-.3,z,.19,.34,.19,C('#ffedbd'),3);
    }
   }
-  // Banquet hall, cinema and spa open directly onto the central gallery.
+  // Full-height suites flank the gallery. Their pocket doors clear the walking routes.
+  partition(-189,373,400,true,doors[1]);
+  partition(-171,373,400,true,doors[2]);
+  for(const [x1,x2] of [[-211,-189],[-171,-149]]){
+   partition(373,x1,x2,false);partition(400,x1,x2,false);
+  }
+  partition(402,-211,-149,false,doors[3]);
   q(m,-199,386,14,18,.092,C('#77525a'));
   furniture(-199,.17,386,3.3,1.02,12,wood);
   for(const side of [-1,1])for(let i=0;i<5;i++){
@@ -128,8 +202,20 @@ const Estate=(()=>{
   for(const z of [405.75,414.25])wall(-181,z,15.8,.55,.34,stone);
   for(const x of [-188.85,-173.15])wall(x,410,.55,8.5,.34,stone);
   for(const x of [-200,-196,-166,-162])furniture(x,.13,409,2.1,.56,3.6,wood);
+  for(const x of [-202,-196,-165,-155]){
+   box(m,x,5.6,385,.13,2.5,.13,brass);
+   box(m,x,5.46,385,1.48,.20,1.48,C('#f3d6a3'),3);
+  }
+  for(const x of [-204,-195,-164,-155]){
+   box(m,x,3.1,417.43,3.4,2.6,.16,brass);
+   box(m,x,3.24,417.30,3.12,2.32,.19,glass);
+  }
+  for(const x of [-191.8,-170.1])for(const z of [381,391,399]){
+   furniture(x,.1,z,1.26,.65,1.26,stone);
+   box(m,x,.75,z,.91,1.04,.91,C('#44796a'));
+  }
   tree(m,-212,361,.85);light(m,-212,358);
   return {x:-180,z:356,r:84,h:15,mesh:m.bake()};
  }
- return {home,grounds,suite,garage,pads,bays,build};
+ return {home,grounds,suite,garage,pads,bays,build,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
 })();

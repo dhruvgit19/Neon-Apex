@@ -43,7 +43,9 @@ const CityModel=(()=>{
  const obstacleCells=new Map(),emptyCell=[];
  function nearbyObstacles(x,z,r=0){
   if(r>8)return obstacles;
-  return obstacleCells.get(Math.floor(x/24)*1024+Math.floor(z/24))||emptyCell;
+  const cell=obstacleCells.get(Math.floor(x/24)*1024+Math.floor(z/24))||emptyCell;
+  if(x>-220&&x<-140&&z>320&&z<425)return cell.concat(Estate.doorObstacles(x,z,r));
+  return cell;
  }
  function solid(x,z,w,d,h){
   const obstacle={x,z,w:w/2,d:d/2,h,c:1,s:0,r:Math.hypot(w/2,d/2)};obstacles.push(obstacle);
@@ -434,6 +436,7 @@ const CityModel=(()=>{
  for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
   const range=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78);const far=c.far=range>(R.accelerated?155:90)+(c.far?-12:12);
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
+ Estate.drawDoors(object,visible);
  const radar=GarrisonArt.radarPose;if(visible(radar.x,radar.z,10,radar.y))object(radarMesh,radar.x,radar.y,radar.z,state.time*.55);
 
  for(const a of Aviation.fleet)if(visible(a.x,a.z,13*(a.size||1),a.y+2)){

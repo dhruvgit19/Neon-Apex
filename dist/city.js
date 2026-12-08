@@ -18,6 +18,8 @@ const City=(()=>{
  }
  function wardDoor(){
   if(s.aircraft||s.boat||s.swim||s.chute||p.lift>1)return null;
+  const palaceDoor=!s.driven&&Estate.nearbyDoor(p);
+  if(palaceDoor)return palaceDoor;
   if(!s.driven&&distance(p,Estate.suite)<4)return Estate.suite;
   if(s.driven&&distance(p,Estate.garage)<10&&Math.abs(s.driven.v)<1)return Estate.garage;
   if(s.driven)return distance(p,Lantern.garage)<8&&Math.abs(s.driven.v)<1?Lantern.garage:null;
@@ -25,6 +27,11 @@ const City=(()=>{
  }
  function wardUse(){
   const door=wardDoor();if(!door||phase!=='city')return;
+  if(Estate.doors.includes(door)){
+   if(Estate.toggleDoor(door,p)){sound('select',.45);refresh(true)}
+   else toast('Step clear of the doorway');
+   return;
+  }
   const back=['Back to the street',resumeCity];
   if(door===Estate.suite){wardPanel('VESPER CREST ESTATE','Owner’s suite','Rest to restore health and save your progress at home.',[['Rest and save',()=>{health=100;vitals();persist();resumeCity();toast('Rested at Vesper Crest')}],['Keep exploring',resumeCity]]);return}
   if(door===Estate.garage){wardPanel('VESPER CREST PALACE','Private garage','Store your current vehicle in one of twelve marked bays.',[['Store vehicle',()=>{
@@ -250,7 +257,7 @@ const City=(()=>{
    s.driven=nearest;p.x=nearest.x;p.z=nearest.z;p.yaw=s.look=nearest.yaw;p.lift=p.vy=0;sound('enter');toast((pick.source==='parked'?'Driving · ':'Vehicle taken · ')+(nearest.name||nearest.car?.name||model.types[nearest.kind].name))}clearInput();persist();refresh(true)}
  function closestCar(){const pick=candidate();return pick?{...pick.car,moving:pick.source!=='parked'}:null}
  function jump(){if(phase!=='city'||s.driven||s.aircraft||p.lift>.015||p.vy>0)return;p.vy=5.7;sound('jump')}
- function motion(dt){const left=pressed.has('a')||pressed.has('arrowleft'),right=pressed.has('d')||pressed.has('arrowright'),up=pressed.has('w')||pressed.has('arrowup'),down=pressed.has('s')||pressed.has('arrowdown');let side=clamp(Number(right)-Number(left)+stick.x,-1,1),forward=clamp(Number(up)-Number(down)-stick.y,-1,1);const turnKey=Number(pressed.has('r'))-Number(pressed.has('q'));s.look+=turnKey*1.9*dt;if(turnKey)lookLock=1.4;lookLock=Math.max(0,lookLock-dt);impactTime-=dt;
+ function motion(dt){Estate.updateDoors(dt,p);const left=pressed.has('a')||pressed.has('arrowleft'),right=pressed.has('d')||pressed.has('arrowright'),up=pressed.has('w')||pressed.has('arrowup'),down=pressed.has('s')||pressed.has('arrowdown');let side=clamp(Number(right)-Number(left)+stick.x,-1,1),forward=clamp(Number(up)-Number(down)-stick.y,-1,1);const turnKey=Number(pressed.has('r'))-Number(pressed.has('q'));s.look+=turnKey*1.9*dt;if(turnKey)lookLock=1.4;lookLock=Math.max(0,lookLock-dt);impactTime-=dt;
  if(s.chute){const c=s.chute,open=c.open;
  p.yaw+=side*dt*(open?1.45:.65);s.look=p.yaw;
  const speed=open?8+forward*3:forward*4,drag=open?1.4:.22;
@@ -375,7 +382,7 @@ const City=(()=>{
  else if(p.x< -315&&p.x> -410&&p.z< -284&&p.z> -347&&!s.driven){$('#cityGoal').textContent=p.z>-303?'Departures · main entrance':p.z>-333?'Concourse · gates straight ahead':Math.sin(s.time*.8)>.12?'Apron beacon · scanning':'Apron beacon · clear'}}
  function updateActions(){
   const door=wardDoor(),button=$('#wardAction');button.hidden=!door;
-  if(door)button.textContent=(touch?'':'T · ')+(door===Lantern.contact?'Meet Mika':door===Estate.suite?'Rest and save':door===Estate.garage?'Store vehicle':door.name);
+  if(door)button.textContent=(touch?'':'T · ')+(Estate.doors.includes(door)?(door.target?'Close ':'Open ')+door.name:door===Lantern.contact?'Meet Mika':door===Estate.suite?'Rest and save':door===Estate.garage?'Store vehicle':door.name);
   const brief=$('#storyBrief');brief.hidden=story==='done'||(!underway()&&distance(p,Lantern.contact)>90&&story!=='failed');
   if(!brief.hidden)brief.querySelector('span').textContent=story==='delivery'&&!s.driven?'Pick up a road vehicle, then drive to East Quay.':Lantern.lines[story];
 
