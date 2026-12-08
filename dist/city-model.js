@@ -280,6 +280,60 @@ const CityModel=(()=>{
  object(a.torso,x,base,z,yaw);for(let side of [-1,1]){let swing=Math.sin(phase)*side*pace;let hip=swing*.62+jump*.18,knee=hip-Math.max(0,-swing)*.81-jump*.39,sh=.65*-swing-.10,el=sh+.22+.30*pace;
  const limb=(mesh,pp,pitch)=>object(mesh,...pp,yaw,1,pitch);let h=pos(.105*side,.85,0);limb(a.thigh,h,hip);let kneeP=pos(.105*side,.85-.399*Math.cos(hip),.399*Math.sin(hip));limb(a.shin,kneeP,knee);let foot=pos(.105*side,.85-.399*Math.cos(hip)-.367*Math.cos(knee),.399*Math.sin(hip)+.367*Math.sin(knee));limb(a.shoe,foot,knee*.30);
  let shoulder=pos(.234*side,1.383,0);limb(a.arm,shoulder,sh);limb(a.fore,pos(.234*side,1.383-.29*Math.cos(sh),.29*Math.sin(sh)),el);limb(a.hand,pos(.234*side,1.383-.29*Math.cos(sh)-.265*Math.cos(el),.29*Math.sin(sh)+.265*Math.sin(el)),el)}}
+ // Aim the tapered limb meshes along a two-bone chain in character space.
+ function poseAt(x,y,z,yaw){
+  const cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const vector=([a,b,c])=>[cs*a+sn*c,b,cs*c-sn*a];
+  const point=v=>{const a=vector(v);return [a[0]+x,a[1]+y,a[2]+z]};
+  const unit=v=>{const d=Math.hypot(...v)||1;return v.map(a=>a/d)};
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+  const dot=(a,b)=>a.reduce((t,v,i)=>t+v*b[i],0);
+  function bone(mesh,a,b,length){
+   const up=unit(sub(a,b)),right=unit(Math.abs(up[2])>.999?[1,0,0]:[up[1],-up[0],0]);
+   const front=[right[1]*up[2],-right[0]*up[2],right[0]*up[1]-right[1]*up[0]];
+   R.draw(mesh,point(a),vector(right),vector(up.map(v=>v*Math.hypot(...sub(a,b))/length)),vector(front));
+  }
+  function chain(upper,lower,a,b,bend,u,l){
+   const delta=sub(b,a),d=Math.hypot(...delta),axis=unit(delta),projection=dot(axis,bend);
+   const pole=unit(bend.map((v,i)=>v-axis[i]*projection));
+   const reach=Math.max(.001,Math.min(d,u+l-.001)),along=(reach*reach+u*u-l*l)/(2*reach);
+   const height=Math.sqrt(Math.max(0,u*u-along*along));
+   const joint=a.map((v,i)=>v+axis[i]*along+pole[i]*height);
+   bone(upper,a,joint,u);bone(lower,joint,b,l);
+   return joint;
+  }
+  return {point,chain,bone};
+ }
+ function playerWalk(p,time,sidewalk){
+  const body=bodies[0],pace=p.anim,jump=Math.min(1,p.lift*2.7),phase=p.stride;
+  const hipY=.80-.035*pace+.022*pace*Math.abs(Math.sin(phase))+.009*Math.sin(time*3.1);
+  const lean=-.09*pace+.04*jump,base=(sidewalk?.18:.015)+p.lift;
+  const pose=poseAt(p.x,base,p.z,p.yaw);
+  object(body.torso,...pose.point([0,hipY-.85*Math.cos(lean),.85*Math.sin(lean)]),p.yaw,1,lean);
+  for(const side of [-1,1]){
+   const swing=Math.sin(phase)*side,lift=Math.max(0,-Math.cos(phase)*side);
+   const boot=[side*.115,.047+lift*.13*pace+jump*(side>0?.26:.14),swing*.30*pace+jump*side*.17];
+   pose.chain(body.thigh,body.shin,[side*.105,hipY,0],boot,[0,0,1],.399,.367);
+   object(body.shoe,...pose.point(boot),p.yaw,1,-lift*.20*pace);
+   const shoulder=[side*.238,hipY+.53*Math.cos(lean),-.53*Math.sin(lean)];
+   const hand=[side*(.25+.03*pace),shoulder[1]-.52+.08*pace*Math.abs(swing),shoulder[2]-swing*.22*pace+.06*pace];
+   pose.chain(body.arm,body.fore,shoulder,hand,[side*.32,0,-1],.29,.265);
+   object(body.hand,...pose.point(hand),p.yaw,1,-swing*.30*pace);
+  }
+ }
+ function bikeRider(c,bodyIndex){
+  const body=bodies[bodyIndex],pose=poseAt(c.x,.04,c.z,c.yaw);
+  const lean=-.47-.15*Math.min(1,Math.abs(c.v||0)/38),hip=[0,1.05,-.24];
+  object(body.torso,...pose.point([0,hip[1]-.85*Math.cos(lean),hip[2]+.85*Math.sin(lean)]),c.yaw,1,lean);
+  for(const side of [-1,1]){
+   const shoulder=[side*.234,hip[1]+.533*Math.cos(lean),hip[2]-.533*Math.sin(lean)];
+   const grip=[side*.345,1.21,.65],peg=[side*.255,.40,-.24];
+   const elbow=pose.chain(body.arm,body.fore,shoulder,grip,[side*.85,-1,0],.29,.265);
+   pose.bone(body.hand,grip,grip.map((v,i)=>v+(v-elbow[i])*.20),.053);
+   pose.chain(body.thigh,body.shin,[side*.11,hip[1],hip[2]],peg,[side*.62,0,1],.399,.367);
+   object(body.shoe,...pose.point(peg),c.yaw,1,.08);
+  }
+ }
  function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !nearbyObstacles(x,z,r).some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
  function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return nearbyObstacles(x,z,.22).some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
  function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
@@ -313,8 +367,8 @@ const CityModel=(()=>{
  for(const u of state.units||[]){if(visible(u.x,u.z,6))drawVehicle(u);
   const o=u.officer;if(o&&visible(o.x,o.z,2))person(o.x,o.down>0?-.7:0,o.z,o.yaw,5,o.stride,o.down>0?0:o.moving?.92:.04,o.down>0?1:0)}
 
- object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(!YoruCharacter.draw(state,sidewalk?.185:.012)){if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else person(p.x,p.lift,p.z,p.yaw,0,p.stride,p.anim,Math.min(1,p.lift*2))}}
- if(car&&car.kind===4)person(p.x,.14,p.z,p.yaw,0,0,0,.95);
+ object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else playerWalk(p,state.time,sidewalk)}
+ if(car&&car.kind===4)bikeRider(car,0);
  if(state.weapon&&!car){const a=state.look,cs=Math.cos(a),sn=Math.sin(a);object(emitter,p.x+cs*.26+sn*.28,p.lift+1.32,p.z-sn*.26+cs*.28,a)}
  R.end();R.effectFrame();const wet=Math.max(0,1-Math.hypot((p.x+32)/60,(p.z-15)/54,p.lift/32));
  if(wet>0){
@@ -327,6 +381,6 @@ const CityModel=(()=>{
  const carsNear=air?[]:car?[car]:parked.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<14);for(let c of carsNear){let y=c.kind===0?.72:.65,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw);for(let k of [-1,1]){let len=c.kind===0?2.05:types[c.kind].scale*(c.kind===1?2.53:2.86);R.halo([c.x+cs*k*.69-sn*len,y,c.z-sn*k*.69-cs*len],.38,'255,44,63',.6,.55)}}
  if(!R.accelerated){const overlay=document.querySelector('#effects'),g=overlay.getContext('2d');for(const s of signs){if(Math.hypot(s.x-p.x,s.z-p.z)>32)continue;const dx=cam.eye[0]-s.x,dz=cam.eye[2]-s.z;if(dx*(-Math.sin(s.side))+dz*(-Math.cos(s.side))<0)continue;const v=R.project([s.x,s.y,s.z]);if(!v||v[2]*s.h<7)continue;const size=Math.min(55,v[2]*s.h*.45);g.font='bold '+size+'px Arial';g.fillStyle='#ffefe1';g.textAlign='center';g.fillText(CityMaterials.signs[s.id][0],v[0],v[1]+size*.3,Math.min(v[2]*s.w,320))}}
  }
- function drawVehicle(c){const mesh=c.kind===7?gpMeshes[c.design||0]:vehicles[c.kind];const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind]||mesh,c.x,0,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(mesh,c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))person(c.x,.14,c.z,c.yaw,4,0,0,.95)}
+ function drawVehicle(c){const mesh=c.kind===7?gpMeshes[c.design||0]:vehicles[c.kind];const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind]||mesh,c.x,0,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(mesh,c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))bikeRider(c,4)}
  return {build,render,update,free,sight,route,parked,people,traffic,obstacles,nearbyObstacles,types}
 })();

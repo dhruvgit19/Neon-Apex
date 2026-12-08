@@ -42,30 +42,7 @@ const Renderer=(()=>{
  }else ctx=canvas.getContext('2d');
  const sh=new Mesh();for(let i=0;i<16;i++){let a=i*Math.PI/8,b=(i+1)*Math.PI/8;sh.tri([0,0,0],[1.75*Math.cos(a),0,2.73*Math.sin(a)],[1.75*Math.cos(b),0,2.73*Math.sin(b)],[.065,.09,.113])}shadow=sh.bake()}
  function begin(eye,target,fov,cityTime=-1,resolution=1){init();const dpr=Math.min(devicePixelRatio,gl?1.5:1.05)*resolution,w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}let fwd=unit(sub(target,eye)),rgt=unit(cross([0,1,0],fwd)),up=unit(cross(fwd,rgt)),lens=1/Math.tan(fov*.5);cam={eye,fwd,rgt,up,lens,w,h};if(gl){gl.uniform1f(loc.city,cityTime>=0?1:0);gl.uniform1f(loc.tick,cityTime);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(let k of ['eye','rgt','up','fwd'])gl.uniform3fv(loc[k],cam[k]);gl.uniform2f(loc.lens,lens*h/w,lens)}else{queue=[];ctx.clearRect(0,0,w,h)}}
- // One reusable indexed mesh for skinned characters. Share the city camera and depth buffer.
- function animatedMesh(count,indices){
-  const data=new Float32Array(count*6);
-  if(gl){
-   const buf=gl.createBuffer(),elements=gl.createBuffer();
-   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
-   return {buf,elements,data,count:indices.length,update(){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,data)}};
-  }
-  const points=Array.from({length:count},()=>[0,0,0]),faces=[];
-  for(let i=0;i<indices.length;i+=3)faces.push({points:[points[indices[i]],points[indices[i+1]],points[indices[i+2]]],col:[0,0,0],mat:0});
-  return {data,faces,update(){
-   for(let i=0;i<count;i++)for(let k=0;k<3;k++)points[i][k]=data[i*6+k];
-   for(let i=0;i<faces.length;i++){const f=faces[i],j=indices[i*3]*6+3;for(let k=0;k<3;k++)f.col[k]=data[j+k];f.bucket=null}
-  }};
- }
- function draw(m,org=zero,ax=axis[0],ay=axis[1],az=axis[2]){if(gl){for(let [k,v] of [['org',org],['ax',ax],['ay',ay],['az',az]])gl.uniform3fv(loc[k],v);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);
- if(m.elements){
-  gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,24,12);
-  gl.disableVertexAttribArray(loc.surface);gl.vertexAttrib1f(loc.surface,0);gl.disableVertexAttribArray(loc.uv);gl.vertexAttrib2f(loc.uv,0,0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.elements);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
-  gl.enableVertexAttribArray(loc.surface);gl.enableVertexAttribArray(loc.uv);return
- }
- gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(loc.surface,1,gl.FLOAT,false,36,24);gl.vertexAttribPointer(loc.uv,2,gl.FLOAT,false,36,28);gl.drawArrays(gl.TRIANGLES,0,m.count);return}
+ function draw(m,org=zero,ax=axis[0],ay=axis[1],az=axis[2]){if(gl){for(let [k,v] of [['org',org],['ax',ax],['ay',ay],['az',az]])gl.uniform3fv(loc[k],v);gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,36,0);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,36,12);gl.vertexAttribPointer(loc.surface,1,gl.FLOAT,false,36,24);gl.vertexAttribPointer(loc.uv,2,gl.FLOAT,false,36,28);gl.drawArrays(gl.TRIANGLES,0,m.count);return}
  const {eye,rgt,up,fwd,lens,w,h}=cam,scale=h*lens*.5;
  for(const face of m.faces){let cameraPoints=[],front=0;
   for(const v of face.points){const x=org[0]+ax[0]*v[0]+ay[0]*v[1]+az[0]*v[2]-eye[0],y=org[1]+ax[1]*v[0]+ay[1]*v[1]+az[1]*v[2]-eye[1],z=org[2]+ax[2]*v[0]+ay[2]*v[1]+az[2]*v[2]-eye[2];let depth=x*fwd[0]+y*fwd[1]+z*fwd[2];cameraPoints.push([x*rgt[0]+y*rgt[1]+z*rgt[2],x*up[0]+y*up[1]+z*up[2],depth]);if(depth>=.18)front++}
@@ -79,5 +56,5 @@ const Renderer=(()=>{
  function effectFrame(){let w=canvas.width,h=canvas.height;if(fx.width!==w||fx.height!==h){fx.width=w;fx.height=h}fxc.clearRect(0,0,w,h);fxc.globalCompositeOperation='lighter'}
  function project(p){const v=sub(p,cam.eye),d=dot(v,cam.fwd);if(d<=.3)return null;const f=cam.h*cam.lens/(2*d);return [cam.w/2+dot(v,cam.rgt)*f,cam.h/2-dot(v,cam.up)*f,f]}
  function halo(p,size,rgb,intensity,aspect=1){let q=project(p);if(!q)return;const radius=q[2]*size;if(radius<1)return;fxc.save();fxc.translate(q[0],q[1]);fxc.scale(1,aspect);let grad=fxc.createRadialGradient(0,0,0,0,0,radius);grad.addColorStop(0,'rgba('+rgb+','+intensity+')');grad.addColorStop(.2,'rgba('+rgb+','+intensity*.57+')');grad.addColorStop(1,'rgba('+rgb+',0)');fxc.fillStyle=grad;fxc.fillRect(-radius,-radius,2*radius,2*radius);fxc.restore()}
- return {animatedMesh,heightfield,init,begin,draw,end,Mesh,project,effectFrame,halo,car,hex,get accelerated(){return !!gl},get camera(){return cam},get shadow(){return shadow}}
+ return {heightfield,init,begin,draw,end,Mesh,project,effectFrame,halo,car,hex,get accelerated(){return !!gl},get camera(){return cam},get shadow(){return shadow}}
 })();

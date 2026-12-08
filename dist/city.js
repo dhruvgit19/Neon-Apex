@@ -247,7 +247,7 @@ const City=(()=>{
  else{const strength=Math.min(1,Math.hypot(side,forward)),run=pressed.has('shift'),speed=run?8.0:3.65;if(strength){let h=Math.hypot(side,forward);side/=h;forward/=h}
  const sn=Math.sin(s.look),cs=Math.cos(s.look),vx=(cs*side+sn*forward)*speed*strength,vz=(-sn*side+cs*forward)*speed*strength,blend=1-Math.exp(-dt*(strength?10:15));p.vx+=(vx-p.vx)*blend;p.vz+=(vz-p.vz)*blend;
  const walkFree=(x,z)=>model.free(x,z,.49)&&!model.people.some(a=>{if(Math.abs(a.cx-x)>45||Math.abs(a.cz-z)>45)return false;const v=model.route(a);return Math.hypot(v.x-x,v.z-z)<.84})&&!StreetPhysics.hit(p,{x,z,yaw:p.yaw},-1);if(walkFree(p.x+p.vx*dt,p.z))p.x+=p.vx*dt;else p.vx=0;if(walkFree(p.x,p.z+p.vz*dt))p.z+=p.vz*dt;else p.vz=0;
- const v=Math.hypot(p.vx,p.vz);if(s.weapon)p.yaw=s.look;else if(v>.2)p.yaw+=angle(p.yaw,Math.atan2(p.vx,p.vz))*(1-Math.exp(-dt*11));p.anim+=(Math.min(1.4,v/3.9)-p.anim)*(1-Math.exp(-dt*8));p.stride+=dt*(v>.16?3.3+v*1.4:.9);p.vy-=14*dt;p.lift+=p.vy*dt;if(p.lift<=0){if(p.vy< -3)sound('land',.48);p.lift=0;p.vy=0}
+ const v=Math.hypot(p.vx,p.vz);if(s.weapon)p.yaw=s.look;else if(v>.2)p.yaw+=angle(p.yaw,Math.atan2(p.vx,p.vz))*(1-Math.exp(-dt*11));p.anim+=(Math.min(1.4,v/3.9)-p.anim)*(1-Math.exp(-dt*8));p.stride+=dt*v*(2.55-.65*Math.min(1,v/8));p.vy-=14*dt;p.lift+=p.vy*dt;if(p.lift<=0){if(p.vy< -3)sound('land',.48);p.lift=0;p.vy=0}
  if(p.lift===0&&v>.55){footclock+=v*dt;if(footclock>(run?1.85:1.36)){footclock=0;sound('step',run?.60:.40)}}NeonAudio.motion(0,0,0,false)}
  }
  let race=null,beat=-1,passNear=false;
