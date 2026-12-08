@@ -135,6 +135,13 @@ const CityModel=(()=>{
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
  if(j===1&&i>=-1){
  for(const bank of [bz+9,bz+63]){q(m,cx,bank,72,18,.02,palette.pave,5);for(const k of [-18,18]){bench(m,cx+k,bank,1);light(m,cx+k+4,bank,1)}}
+ for(const z of [90,126])m.quad([bx,.025,z],[bx+72,.025,z],[bx+72,-1.3,z],[bx,-1.3,z],C('#465761'));
+ const axis=bx+72;
+ for(const [a,b] of [[72,92],[92,124],[124,144]]){
+ const y=Waterfront.deck(axis,a)+.09,h=Waterfront.deck(axis,b)+.09;
+ const strip=(l,r,offset,col)=>m.quad([axis+l,y+offset,a],[axis+r,y+offset,a],[axis+r,h+offset,b],[axis+l,h+offset,b],C(col));
+ strip(-7,7,0,'#37444f');strip(-.08,.08,.025,'#d6b868');
+ for(const side of [-1,1]){strip(side*5.4,side*7,.12,'#92a0a4');m.quad([axis+side*7,y-.45,a],[axis+side*7,h-.45,b],[axis+side*7,h+.65,b],[axis+side*7,y+.65,a],C('#576b76'))}}
  q(m,cx,108,72,36,-1,C('#22566b'),7);chunks.push({x:cx,z:cz,r:54,h:12,mesh:m.bake()});return}
  if(Circuit.inside(cx,cz))return;
  // Divide ground into patches so the canvas renderer can see the near street too.
@@ -311,7 +318,7 @@ const CityModel=(()=>{
  function playerWalk(p,time,sidewalk){
   const body=bodies[0],pace=p.anim,jump=Math.min(1,p.lift*2.7),phase=p.stride;
   const hipY=.80-.035*pace+.022*pace*Math.abs(Math.sin(phase))+.009*Math.sin(time*3.1);
-  const lean=-.09*pace+.04*jump,base=(sidewalk?.18:.015)+p.lift;
+  const lean=-.09*pace+.04*jump,base=(sidewalk?.18:.015)+p.lift+(p.lift>4?0:Waterfront.deck(p.x,p.z));
   const pose=poseAt(p.x,base,p.z,p.yaw);
   object(body.torso,...pose.point([0,hipY-.85*Math.cos(lean),.85*Math.sin(lean)]),p.yaw,1,lean);
   for(const side of [-1,1]){
@@ -326,7 +333,7 @@ const CityModel=(()=>{
   }
  }
  function bikeRider(c,bodyIndex){
-  const body=bodies[bodyIndex],pose=poseAt(c.x,c.length?-1.34:.04,c.z,c.yaw);
+  const body=bodies[bodyIndex],pose=poseAt(c.x,c.length?-1.34:.04+Waterfront.deck(c.x,c.z),c.z,c.yaw);
   const lean=-.47-.15*Math.min(1,Math.abs(c.v||0)/38),hip=[0,1.05,-.24];
   object(body.torso,...pose.point([0,hip[1]-.85*Math.cos(lean),hip[2]+.85*Math.sin(lean)]),c.yaw,1,lean);
   for(const side of [-1,1]){
@@ -340,7 +347,7 @@ const CityModel=(()=>{
  }
  function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !nearbyObstacles(x,z,r).some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
  function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return nearbyObstacles(x,z,.22).some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
- function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):state.boat?Math.max(6,state.boat.length*.9):car?8.5:4.2,focus=[p.x,(state.boat?-.35:car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
+ function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):state.boat?Math.max(6,state.boat.length*.9):car?8.5:4.2,focus=[p.x,(state.boat?-.35:car?1.4:1.49)+p.lift+(!air&&!state.boat&&!state.swim&&!state.chute&&!state.roof?Waterfront.deck(p.x,p.z):0),p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
  const high=air?Math.min(1,air.y/75):0;const steep=air?(state.viewBlend||0):0;
  for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:state.boat?dist*.35:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
  eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8+high*4+steep*4:0),focus[2]+cy*2.8];
@@ -367,11 +374,11 @@ const CityModel=(()=>{
   if(v.rotor){const c=Math.cos(a.spin),s=Math.sin(a.spin);R.draw(v.rotor,org,right.map((n,i)=>n*c+front[i]*s),up,front.map((n,i)=>n*c-right[i]*s))}
  }
  for(const c of parked)if(visible(c.x,c.z,5))drawVehicle(c);for(const a of traffic){const t=route(a);if(visible(t.x,t.z,5))drawVehicle({...t,kind:a.kind})}
- let walked=0;if(!air||air.y<48)for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;if(!a.stun&&Math.hypot(t.x-p.x,t.z-p.z)>32){object(crowdMeshes[a.body],t.x,.02,t.z,t.yaw);continue}R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,a.stun>0?-.64:0,t.z,t.yaw,a.body,a.stride,a.stun>0||a.waiting||a.anchor?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
+ let walked=0;if(!air||air.y<48)for(const a of people){if(Math.hypot(p.x-a.cx,p.z-a.cz)>95)continue;const t=route(a);if(!visible(t.x,t.z,2)||Math.hypot(t.x-p.x,t.z-p.z)>(R.accelerated?75:40)||walked++>25)continue;if(!a.stun&&Math.hypot(t.x-p.x,t.z-p.z)>32){object(crowdMeshes[a.body],t.x,.02+Waterfront.deck(t.x,t.z),t.z,t.yaw);continue}R.draw(R.shadow,[t.x,.195,t.z],[.14,0,0],[0,1,0],[.07,0,.11]);person(t.x,Waterfront.deck(t.x,t.z)+(a.stun>0?-.64:0),t.z,t.yaw,a.body,a.stride,a.stun>0||a.waiting||a.anchor?0:a.panic>0?1.3:.64,a.stun>0?1:0)}
  for(const u of state.units||[]){if(visible(u.x,u.z,6))drawVehicle(u);
   const o=u.officer;if(o&&visible(o.x,o.z,2))person(o.x,o.down>0?-.7:0,o.z,o.yaw,5,o.stride,o.down>0?0:o.moving?.92:.04,o.down>0?1:0)}
 
- object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car&&!state.boat&&!state.swim){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else if(state.chute?.open){const body=bodies[0],pose=poseAt(p.x,p.lift,p.z,p.yaw);
+ object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car&&!state.boat&&!state.swim){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,Waterfront.deck(p.x,p.z)+(sidewalk?.197:.023),p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else if(state.chute?.open){const body=bodies[0],pose=poseAt(p.x,p.lift,p.z,p.yaw);
  object(body.torso,p.x,p.lift,p.z,p.yaw);for(const side of [-1,1]){const hand=[side*.38,1.81,.09],foot=[side*.15,.16,.23];pose.chain(body.arm,body.fore,[side*.23,1.38,0],hand,[side,-.2,0],.29,.265);object(body.hand,...pose.point(hand),p.yaw);pose.chain(body.thigh,body.shin,[side*.11,.85,0],foot,[0,0,1],.399,.367);object(body.shoe,...pose.point(foot),p.yaw)}}
  else playerWalk(p,state.time,sidewalk)}
  if(car&&car.kind===4)bikeRider(car,0);
@@ -397,6 +404,6 @@ const CityModel=(()=>{
  const carsNear=air?[]:car?[car]:parked.filter(v=>Math.hypot(v.x-p.x,v.z-p.z)<14);for(let c of carsNear){let y=c.kind===0?.72:.65,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw);for(let k of [-1,1]){let len=c.kind===0?2.05:types[c.kind].scale*(c.kind===1?2.53:2.86);R.halo([c.x+cs*k*.69-sn*len,y,c.z-sn*k*.69-cs*len],.38,'255,44,63',.6,.55)}}
  if(!R.accelerated){const overlay=document.querySelector('#effects'),g=overlay.getContext('2d');for(const s of signs){if(Math.hypot(s.x-p.x,s.z-p.z)>32)continue;const dx=cam.eye[0]-s.x,dz=cam.eye[2]-s.z;if(dx*(-Math.sin(s.side))+dz*(-Math.cos(s.side))<0)continue;const v=R.project([s.x,s.y,s.z]);if(!v||v[2]*s.h<7)continue;const size=Math.min(55,v[2]*s.h*.45);g.font='bold '+size+'px Arial';g.fillStyle='#ffefe1';g.textAlign='center';g.fillText(CityMaterials.signs[s.id][0],v[0],v[1]+size*.3,Math.min(v[2]*s.w,320))}}
  }
- function drawVehicle(c){const mesh=c.kind===7?gpMeshes[c.design||0]:vehicles[c.kind];const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind]||mesh,c.x,0,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,.045,c.z,c.yaw,scale*.92);object(mesh,c.x,c.kind===0?.26:.04,c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))bikeRider(c,4)}
+ function drawVehicle(c){const deck=Waterfront.deck(c.x,c.z),mesh=c.kind===7?gpMeshes[c.design||0]:vehicles[c.kind];const cam=R.camera,dist=Math.hypot(cam.eye[0]-c.x,cam.eye[1],cam.eye[2]-c.z);if(dist>(R.accelerated?90:50)){object(proxyCars[c.kind]||mesh,c.x,deck,c.z,c.yaw);return}let scale=types[c.kind].scale;object(R.shadow,c.x,deck+.045,c.z,c.yaw,scale*.92);object(mesh,c.x,deck+(c.kind===0?.26:.04),c.z,c.yaw,scale);if(c.kind===4&&!parked.includes(c))bikeRider(c,4)}
  return {build,render,update,free,sight,route,parked,people,traffic,obstacles,nearbyObstacles,types}
 })();
