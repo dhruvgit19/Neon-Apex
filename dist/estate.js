@@ -10,7 +10,8 @@ const Estate=(()=>{
   {name:'Cinema door',x:-171,z:377,side:true,open:0},
   {name:'Spa door',x:-181,z:402,side:false,open:0}
  ];
- let doorMesh;
+ const gate={x:-180,z:290,open:0};
+ let doorMesh,gateMesh;
  const doorWidth=2.6;
  const nearbyDoor=p=>doors.find(d=>Math.hypot(p.x-d.x,p.z-d.z)<2.65);
  function toggleDoor(d,p){
@@ -19,6 +20,9 @@ const Estate=(()=>{
   return true;
  }
  function updateDoors(dt,p){
+  const approaching=Math.abs(p.x-gate.x)<10.5&&Math.abs(p.z-gate.z)<13&&p.lift<4;
+  const target=approaching?1:0;
+  gate.open+=Math.sign(target-gate.open)*Math.min(dt*.85,Math.abs(target-gate.open));
   for(const d of doors){
    if(!d.target&&Math.abs(d.side?p.x-d.x:p.z-d.z)<.72&&Math.abs(d.side?p.z-d.z:p.x-d.x)<1.75&&p.lift<3.4&&d.open>.05)d.target=1;
    d.open+=Math.sign((d.target||0)-d.open)*Math.min(dt*2.7,Math.abs((d.target||0)-d.open));
@@ -28,11 +32,16 @@ const Estate=(()=>{
   return {x:d.x+(d.side?0:d.open*doorWidth),z:d.z+(d.side?d.open*doorWidth:0)};
  }
  function doorObstacles(x,z,r){
+  if(Math.abs(x-gate.x)<r+15&&Math.abs(z-gate.z)<r+2){
+   return [-1,1].map(side=>({x:gateLeafX(side),z:gate.z,w:3.5,d:.22,h:6.1,c:1,s:0,r:3.51}));
+  }
   return doors.filter(d=>Math.abs(d.x-x)<r+5&&Math.abs(d.z-z)<r+5).map(d=>({
    ...panelPose(d),w:d.side?.13:doorWidth/2,d:d.side?doorWidth/2:.13,h:3.5,c:1,s:0,r:1.32
   }));
  }
+ const gateLeafX=side=>gate.x+side*(3.5+gate.open*7.1);
  function drawDoors(draw,visible){
+  if(visible(gate.x,gate.z,16,4))for(const side of [-1,1])draw(gateMesh,gateLeafX(side),.12,gate.z,side>0?0:Math.PI);
   for(const d of doors)if(visible(d.x,d.z,4,1.8)){
    const pose=panelPose(d);
    draw(doorMesh,pose.x,.12,pose.z,d.side?Math.PI/2:0);
@@ -77,6 +86,58 @@ const Estate=(()=>{
    box(leaf,-1.08,1.25,face*.18,.11,.6,.12,brass);
   }
   doorMesh=leaf.bake();
+  // The leaves retract behind the fenced frontage as the player approaches.
+  const iron=C('#26313a'),cap=C('#f1e3cb'),gateLeaf=new R.Mesh();
+  box(gateLeaf,0,0,0,7,.55,.34,iron);
+  box(gateLeaf,0,1.25,0,7,.16,.33,brass);
+  for(let i=0;i<14;i++){
+   const x=-3.25+i*.5,height=4.2+1.5*(i/13)**1.6;
+   box(gateLeaf,x,.38,0,.13,height,.16,iron);
+   box(gateLeaf,x,.38+height,0,.22,.22,.23,brass);
+   box(gateLeaf,x,2.63,0,.18,.18,.27,brass);
+  }
+  box(gateLeaf,0,3.4,0,7,.15,.35,brass);
+  gateMesh=gateLeaf.bake();
+  const fence=(x,z,length,alongX)=>{
+   wall(x,z,alongX?length:.85,alongX?.85:length,2.0);
+   box(m,x,2.04,z,alongX?length:1.18,.27,alongX?1.18:length,cap);
+   box(m,x,3.65,z,alongX?length:.18,.16,alongX?.18:length,brass);
+   const count=Math.ceil(length/1.35);
+   for(let i=0;i<count;i++){
+    const offset=((i+.5)/count-.5)*length;
+    box(m,x+(alongX?offset:0),2.3,z+(alongX?0:offset),.13,1.42,.13,iron);
+   }
+   solid(x,z,alongX?length:.85,alongX?.85:length,3.84);
+  };
+  fence(-180,424,70,true);
+  for(const side of [-1,1]){
+   const edge=gate.x+side*35;
+   fence(edge,357,134,false);
+   fence(gate.x+side*22.15,gate.z,25.7,true);
+   for(const z of [291,315,339,363,387,411,424]){
+    wall(edge,z,1.65,1.65,4.05);
+    box(m,edge,4.1,z,2.04,.31,2.04,cap);
+   }
+   const x=gate.x+side*8.25;
+   wall(x,gate.z,2.5,3.3,11.3,stone);
+   for(const y of [.42,1.0,7.38,10.7,11.35])box(m,x,y,gate.z,3.0,.24,3.75,cap);
+   box(m,x,11.6,gate.z,2.4,.65,2.75,ink);
+   box(m,x,12.25,gate.z,1.95,.4,2.25,brass);
+   box(m,x,4.8,gate.z-1.81,.55,1.18,.35,brass,3);
+   box(m,x,1.1,gate.z-1.78,1.6,2.7,.12,ink);
+  }
+  // A curved stone arch leaves an unobstructed 14-metre driveway below.
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
+   const point=(t,r,z)=>[gate.x+Math.cos(t)*r,5.85+Math.sin(t)*r,z];
+   const front=gate.z-1.35,back=gate.z+1.35;
+   const col=i%2?stone:cap;
+   for(const z of [front,back])m.quad(point(a,7,z),point(b,7,z),point(b,8.15,z),point(a,8.15,z),col);
+   for(const r of [7,8.15])m.quad(point(a,r,front),point(b,r,front),point(b,r,back),point(a,r,back),col);
+  }
+  box(m,gate.x,12.6,gate.z-1.39,1.18,1.43,.28,brass);
+  box(m,gate.x,13.14,gate.z-1.57,.66,.39,.22,ink);
+  q(m,gate.x,294,14,11,.051,C('#8c8275'),5);
   q(m,-180,324,72,72,.018,C('#52665e'));
   q(m,-180,306,62,29,.048,C('#869391'),5);
   q(m,-180,336,60,25,.055,stone);
@@ -215,7 +276,7 @@ const Estate=(()=>{
    box(m,x,.75,z,.91,1.04,.91,C('#44796a'));
   }
   tree(m,-212,361,.85);light(m,-212,358);
-  return {x:-180,z:356,r:84,h:15,mesh:m.bake()};
+  return {x:-180,z:356,r:84,h:16,mesh:m.bake()};
  }
- return {home,grounds,suite,garage,pads,bays,build,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
+ return {home,grounds,gate,suite,garage,pads,bays,build,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
 })();

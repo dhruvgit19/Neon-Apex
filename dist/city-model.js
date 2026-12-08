@@ -44,7 +44,7 @@ const CityModel=(()=>{
  function nearbyObstacles(x,z,r=0){
   if(r>8)return obstacles;
   const cell=obstacleCells.get(Math.floor(x/24)*1024+Math.floor(z/24))||emptyCell;
-  if(x>-220&&x<-140&&z>320&&z<425)return cell.concat(Estate.doorObstacles(x,z,r));
+  if(x>-220&&x<-140&&z>281&&z<425)return cell.concat(Estate.doorObstacles(x,z,r));
   return cell;
  }
  function solid(x,z,w,d,h){
