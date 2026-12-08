@@ -14,7 +14,7 @@ const AirportArt=(()=>{
   }m.mat=0;
  }
  const stations=[
-  {name:'Airport Express',x:-365,z:-282},{name:'Halo Paddock',x:-314,z:3},
+  {name:'Airport Express',x:-365,z:-282},{name:'Halo Paddock',x:-314,z:75},
   {name:'Yoru Market',x:-10,z:8},{name:'Orbital Central',x:57,z:207},
   {name:'Azure Quay',x:286,z:74}
  ];
@@ -47,6 +47,23 @@ const AirportArt=(()=>{
  function piece(x,y,z,w,h,d,col,mat=0){box(m,x,y,z,w,h,d,col,mat)}
  function wall(x,z,w,d,height,col){piece(x,.08,z,w,height,d,col);solid(x,z,w,d,height)}
  function board(x,y,z,label,size,reverse=false){const w=(label.length*4+3)*size;piece(x,y-.3,z,w,5*size+.60,.15,ink);sign(m,x,y,z+(reverse?-.09:.09),label,size,gold,reverse)}
+ // Landside forecourt. Keep the terminal entrance and metro approach open.
+ const plaza=new R.Mesh();
+ for(let i=0;i<12;i++)for(let j=0;j<5;j++)q(plaza,-497+i*12,-280+j*10,11.98,9.98,.095,C((i+j)%3?'#a5adb5':'#8796a2'),5);
+ for(const side of [-1,1]){
+  const x=-365+side*24;
+  box(plaza,x,.10,-269,11,.29,16,steel);solid(x,-269,11,16,.39);
+  for(let k=0;k<3;k++)ringMesh(plaza,x,.38,-274+k*5,1.5,1.5,1.22,1.22,.5,teal,10);
+  for(const z of [-280,-260,-242])light(plaza,-365+side*12,z);
+  for(let k=0;k<4;k++){const a=-365+side*(7+k*4);
+   box(plaza,a,0,-296,.72,8,.86,shell);solid(a,-296,.72,.86,8);
+   box(plaza,a,7.1,-295.5,.09,.70,.11,gold,3)}
+ }
+ box(plaza,-365,7.86,-297,49,.78,8.6,shell);
+ box(plaza,-365,7.66,-292.66,48,.15,.1,teal,3);
+ box(plaza,-365,8.64,-295,42,2.35,1.1,ink);
+ sign(plaza,-365,9.1,-294.42,'KURO BAY INTERNATIONAL',.34,white);
+ bake(plaza,-431,-263,83,13);
  // Street frontage and gates each have a broad central clear span.
  for(let s of [-1,1]){
   for(let z of [-302,-343]){

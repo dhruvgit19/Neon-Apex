@@ -48,6 +48,17 @@ const GarrisonArt=(()=>{
   for(let x of [136.5,153.5]){wall(gate,x,294,1.15,1.3,7.4,steel);box(gate,x,1.3,293.29,.76,3,.10,orange,3)}
   box(gate,145,6.7,294,19.8,1.7,1.4,ink);label(gate,145,7.12,293.27,'FORT MERIDIAN',.175,cream);
   for(let z of [301,305])for(let x of [137.8,152.2]){box(gate,x,.04,z,.5,1.13,.5,steel);box(gate,x,.78,z,.51,.22,.51,orange,3)}
+  for(const side of [-1,1]){
+   const x=145+side*11;
+   wall(gate,x,286,2.7,2.8,10.6,steel);
+   box(gate,x,9.7,286,3.2,.40,3.2,zinc);
+   box(gate,x,10.1,286,1.2,1.1,1.2,lamp,3);
+   box(gate,x,3.8,284.53,1.7,4.7,.08,ink);
+   box(gate,x,5.2,284.45,1.23,.37,.07,orange,3);
+   for(const z of [310,322,334,346]){light(gate,145+side*6.7,z);q(gate,145+side*4.8,z,1.9,.18,.051,cream)}
+  }
+  box(gate,145,10.1,286,23.4,.52,1.25,zinc);
+  box(gate,145,9.96,285.32,22.8,.14,.08,orange,3);
   bake(gate,180,357,133,9);
   function hangar(x,z,w,d,code){
    const m=mesh(),y=6.2,rise=w*.235;
