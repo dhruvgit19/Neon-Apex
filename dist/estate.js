@@ -1,9 +1,10 @@
 'use strict';
 const Estate=(()=>{
- const home={id:'estate',name:'Vesper Crest Estate',area:'Vesper Ridge',x:-180,z:298,mark:'H',color:'#e8bd8c'};
+ const home={id:'estate',name:'Vesper Crest Palace',area:'Vesper Ridge',keywords:'mansion estate home residence',x:-180,z:298,mark:'H',color:'#ffd18f'};
+ const grounds={x:-216,z:424,width:72,depth:136};
  const suite={name:'Owner’s suite',x:-198,z:335},garage={name:'Private garage',x:-153,z:325};
  const pads=[{x:-202,z:310},{x:-157,z:303}];
- const bays=Array.from({length:6},(_,i)=>({x:-155+(i%2)*7,z:322+Math.floor(i/2)*8,yaw:0}));
+ const bays=Array.from({length:12},(_,i)=>({x:-155+(i%2)*7,z:322+Math.floor(i/2)*8,yaw:0}));
  function build({R,C,q,box,solid,light,tree}){
   const m=new R.Mesh(),stone=C('#ded3bd'),ink=C('#26343e'),wood=C('#9c674a'),brass=C('#e8b566'),glass=C('#42697b');
   const wall=(x,z,w,d,h=4.6,col=stone)=>{box(m,x,.05,z,w,h,d,col);solid(x,z,w,d,h)};
@@ -44,7 +45,11 @@ const Estate=(()=>{
   box(m,-173,1.25,344,6.7,.13,1.56,stone);
   for(const x of [-176,-173,-170])furniture(x,.12,342,.8,.59,.8,ink);
   wall(-165,335,.6,26,4.8,ink);wall(-144.5,335,.6,26,4.8,ink);
-  wall(-154.5,348,20,.6,4.8,ink);
+  wall(-165,357,.6,22,4.8,ink);wall(-144.5,357,.6,22,4.8,ink);
+  wall(-154.5,368,20,.6,4.8,ink);
+  q(m,-154.8,355,19.6,26,.075,C('#37444d'));
+  box(m,-154.8,5.12,355,20.4,.48,26,ink);
+  for(const x of [-164,-146])box(m,x,4.7,355,.25,.12,26,brass,3);
   q(m,-154.8,334,19.6,26,.075,C('#37444d'));
   for(const {x,z} of bays)for(const side of [-1,1])q(m,x+side*2.55,z,.13,6.1,.098,brass);
   for(const x of [-164,-146])box(m,x,4.7,334,.25,.12,24,brass,3);
@@ -81,7 +86,50 @@ const Estate=(()=>{
   for(const z of [351.4,358.6])wall(-184,z,26.6,.52,.37,stone);
   for(const x of [-197.3,-170.7])wall(x,355,.52,7.3,.37,stone);
   for(const x of [-207,-204,-201]){furniture(x,.06,354,1.7,.45,3.2,wood);box(m,x,.49,354,1.52,.11,3,stone)}
-  return {x:-180,z:324,r:56,h:12,mesh:m.bake()};
+  // The rear court links the pool promenade to three furnished palace salons.
+  q(m,-180,396,72,72,.016,C('#4f695b'));
+  q(m,-201,365,10,29,.063,stone);
+  q(m,-180,391,62,53,.072,stone);
+  for(let i=-2;i<=2;i++)q(m,-180+i*9,393,.14,46,.084,brass);
+  wall(-211,391,1,53,8.1);wall(-149,391,1,53,8.1);
+  wall(-180,418,63,1,8.1);
+  for(const [x,w] of [[-208,5],[-185,32],[-153,8]])wall(x,365,w,1,8.1,glass);
+  for(const x of [-202,-165])wall(x,365,1,1.5,8.6,stone);
+  box(m,-180,8.2,391,63,1.0,55,ink);
+  box(m,-180,9.15,390,27,2.65,37,glass);
+  box(m,-180,11.77,390,30,.65,39,stone);
+  for(const x of [-208,-152])for(let z=371;z<=411;z+=8){
+   wall(x,z,.75,.85,8,stone);
+   box(m,x,6.4,z,.96,.18,1.07,brass,3);
+  }
+  for(const z of [374,387,401]){
+   box(m,-180,6.1,z,.19,2.2,.19,brass);
+   for(const [w,y] of [[5.5,7.1],[3.9,6.68],[2.4,6.25]]){
+    box(m,-180,y,z,w,.15,w*.63,brass,3);
+    for(const s of [-1,1])box(m,-180+s*(w/2-.12),y-.3,z,.19,.34,.19,C('#ffedbd'),3);
+   }
+  }
+  // Banquet hall, cinema and spa open directly onto the central gallery.
+  q(m,-199,386,14,18,.092,C('#77525a'));
+  furniture(-199,.17,386,3.3,1.02,12,wood);
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+   furniture(-199+side*2.55,.13,382+i*2,.86,.55,.96,ink);
+   box(m,-199+side*3,.63,382+i*2,.14,.62,.94,brass);
+   box(m,-199+side*1.1,1.19,382+i*2,.5,.08,.54,stone);
+  }
+  q(m,-160,386,14,19,.093,C('#4d445b'));
+  wall(-160,395,13,.55,4.7,ink);
+  box(m,-160,1.58,394.69,10.6,2.75,.06,C('#709bb0'),3);
+  for(const z of [381,384.5,388])for(const x of [-164,-160,-156]){
+   furniture(x,.14,z,2.5,.66,1.35,C('#815466'));
+   box(m,x,.7,z-.54,2.49,.73,.23,ink);
+  }
+  q(m,-181,410,15,8,.105,C('#416d79'),7);
+  for(const z of [405.75,414.25])wall(-181,z,15.8,.55,.34,stone);
+  for(const x of [-188.85,-173.15])wall(x,410,.55,8.5,.34,stone);
+  for(const x of [-200,-196,-166,-162])furniture(x,.13,409,2.1,.56,3.6,wood);
+  tree(m,-212,361,.85);light(m,-212,358);
+  return {x:-180,z:356,r:84,h:15,mesh:m.bake()};
  }
- return {home,suite,garage,pads,bays,build};
+ return {home,grounds,suite,garage,pads,bays,build};
 })();

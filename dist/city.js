@@ -27,7 +27,7 @@ const City=(()=>{
   const door=wardDoor();if(!door||phase!=='city')return;
   const back=['Back to the street',resumeCity];
   if(door===Estate.suite){wardPanel('VESPER CREST ESTATE','Owner’s suite','Rest to restore health and save your progress at home.',[['Rest and save',()=>{health=100;vitals();persist();resumeCity();toast('Rested at Vesper Crest')}],['Keep exploring',resumeCity]]);return}
-  if(door===Estate.garage){wardPanel('VESPER CREST ESTATE','Private garage','Store your current vehicle in one of six marked bays.',[['Store vehicle',()=>{
+  if(door===Estate.garage){wardPanel('VESPER CREST PALACE','Private garage','Store your current vehicle in one of twelve marked bays.',[['Store vehicle',()=>{
    resumeCity();const car=s.driven;if(!car)return;
    StreetPhysics.rebuild(model,bureau.units,p,car,false);
    const bay=Estate.bays.find(v=>StreetPhysics.bodyFree(model,car,v)&&model.free(v.x+2.9,v.z,.45)&&!StreetPhysics.hit(car,{x:v.x+2.9,z:v.z,yaw:0},-1));
@@ -347,6 +347,10 @@ const City=(()=>{
  function chartBounds(w,h){const east=Math.max(360,p.x+45);return {cx:(east-750)/2,f:Math.min(w/(east+750),h/915)}}
  function drawMap(canvas,full,selection){const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,f=full?chartBounds(w,h).f:1.58,cx=full?chartBounds(w,h).cx:p.x,cz=full?0:p.z,xy=(x,z)=>[(x-cx)*f+w/2,(cz-z)*f+h/2],pt=(x,z,col,rad)=>{const [a,b]=xy(x,z);g.fillStyle=col;g.beginPath();g.arc(a,b,rad,0,Math.PI*2);g.fill()};g.fillStyle='#12232c';g.fillRect(0,0,w,h);let xedge=xy(303,0)[0];g.fillStyle='#17434f';g.fillRect(xedge,0,w-xedge,h);g.lineWidth=full?3.3:4.5;g.strokeStyle='#455962';g.beginPath();for(let n=-10;n<=4;n++){g.moveTo(...xy(n*72,-432));g.lineTo(...xy(n*72,432))}for(let n=-6;n<=6;n++){g.moveTo(...xy(-720,n*72));g.lineTo(...xy(302,n*72))}g.stroke();g.fillStyle='#2a514a';let garden=xy(-204,-85);g.fillRect(...garden,48*f,48*f);
  const rect=(x,z,width,depth,color)=>{const [a,b]=xy(x,z);g.fillStyle=color;g.fillRect(a,b,width*f,depth*f)};
+ const estate=Estate.grounds;
+ rect(estate.x,estate.z,estate.width,estate.depth,'#665344');
+ rect(-211,418,62,53,'#a78763');rect(-209,348,65,25,'#a78763');
+ for(const pad of Estate.pads){rect(pad.x-9,pad.z+9,18,18,'#827958');pt(pad.x,pad.z,'#ffe2a0',full?2:3)}
  rect(-72,126,375,36,'#216577');for(let x=0;x<=288;x+=72)rect(x-7,144,14,72,'#83939a');
  for(const b of Waterfront.fleet)pt(b.x,b.z,'#ffd79e',full?2.8:4);
  rect(72,432,216,144,'#354a47');rect(80,413,198,18,'#7c8982');rect(134,383,19,94,'#5c6c65');rect(-503,-288,215,143,'#364d53');rect(-501,-392,211,23,'#75878a');rect(-404,-302,78,41,'#67958c');for(const a of Aviation.fleet)pt(a.x,a.z,'#a7ffe2',full?2.8:4);
@@ -394,7 +398,7 @@ const City=(()=>{
  $('#dialogBody .atlas-sub').textContent=travelOK()?'Set a waypoint to explore on foot, or travel directly.':'Direct travel is available on foot in free roam without a pursuit.';
  drawMap(chart,true,v)}
  for(const row of rows)row.onclick=()=>select(known(row.dataset.place));
- $('#placeSearch').oninput=e=>{const query=e.target.value.trim().toLowerCase();for(const row of rows){const v=known(row.dataset.place);row.hidden=!(v.name+' '+v.area).toLowerCase().includes(query)}if(!Array.from(rows).some(row=>!row.hidden))$('#placeInfo').textContent='No matching places';else if(!selected)$('#placeInfo').textContent='Choose a destination'};
+ $('#placeSearch').oninput=e=>{const query=e.target.value.trim().toLowerCase();for(const row of rows){const v=known(row.dataset.place);row.hidden=![v.name,v.area,v.keywords].join(' ').toLowerCase().includes(query)}if(!Array.from(rows).some(row=>!row.hidden))$('#placeInfo').textContent='No matching places';else if(!selected)$('#placeInfo').textContent='Choose a destination'};
  chart.onclick=e=>{const r=chart.getBoundingClientRect(),{cx,f}=chartBounds(chart.width,chart.height),x=cx+((e.clientX-r.left)/r.width-.5)*chart.width/f,z=(.5-(e.clientY-r.top)/r.height)*chart.height/f;
  const nearest=places.reduce((a,b)=>distance(a,{x,z})<distance(b,{x,z})?a:b);if(distance(nearest,{x,z})*f<18)select(nearest)};
  $('#mapPin').onclick=()=>{if(!selected)return;atlasTarget=selected.id;persist();resumeCity();toast('Waypoint · '+selected.name)};

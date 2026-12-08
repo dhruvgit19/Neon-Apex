@@ -173,7 +173,7 @@ const CityModel=(()=>{
   }
  }
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
- if(i===-3&&j===4)return;
+ if(i===-3&&(j===4||j===5))return;
  if(j===1&&i>=-1){
  for(const bank of [bz+9,bz+63]){q(m,cx,bank,72,18,.02,palette.pave,5);for(const k of [-18,18]){bench(m,cx+k,bank,1);light(m,cx+k+4,bank,1)}}
  for(const z of [90,126])m.quad([bx,.025,z],[bx+72,.025,z],[bx+72,-1.3,z],[bx,-1.3,z],C('#465761'));
