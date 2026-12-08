@@ -342,6 +342,49 @@ const Estate=(()=>{
    q(air,-100,z,12,.32,.068,gold);
   }
   for(const z of [320,344,356])light(air,-121,z);
+  // Keep the boundary outside the runway shoulders. The departure end uses
+  // low masonry so aircraft can clear it on a normal climb.
+  function perimeter(x,z,length,alongX,height){
+   const w=alongX?length:.65,d=alongX?.65:length;
+   box(air,x,.04,z,w,.57,d,cream);
+   box(air,x,height-.13,z,w,.13,d,gold);
+   solid(x,z,w,d,height);
+   const count=Math.ceil(length/2.1);
+   for(let i=0;i<count;i++){
+    const offset=((i+.5)/count-.5)*length;
+    box(air,x+(alongX?offset:0),.6,z+(alongX?0:offset),.13,height-.6,.13,dark);
+   }
+  }
+  perimeter(-36,289.2,214,true,2.45);
+  perimeter(-36,431.1,214,true,1.2);
+  perimeter(71,360.15,141.9,false,1.05);
+  perimeter(-143,297.5,16.6,false,2.45);
+  perimeter(-143,376.1,110,false,2.45);
+  for(const x of [-132,-105,-78,-51,-24,3,30,57]){
+   box(air,x,.05,289.2,1.3,3.3,1.3,cream);
+   box(air,x,3.34,289.2,1.55,.29,1.55,dark);
+   box(air,x,3.64,289.2,.43,.45,.43,gold,3);
+   solid(x,289.2,1.3,1.3,3.62);
+  }
+  // A stone portal frames the palace-side motor court.
+  for(const side of [-1,1]){
+   const z=312+side*7.1;
+   box(air,-138,.08,z,3.2,7.7,2.4,cream);
+   solid(-138,z,3.2,2.4,7.78);
+   for(const y of [.45,5.98,7.45])box(air,-138,y,z,3.65,.24,2.8,gold);
+   box(air,-139.65,3.9,z,.24,1.35,.48,gold,3);
+   q(air,-127,z,12,3.2,.048,C('#627b68'));
+  }
+  box(air,-138,7.8,312,3.65,.9,17.6,cream);
+  box(air,-138,8.69,312,4.1,.33,18.5,dark);
+  box(air,-140.08,8.18,312,.13,.18,14.1,gold,3);
+  for(const x of [-70,-50,-30,-10,10,30,50]){
+   q(air,x,302,12,5,.033,C('#889078'));
+   for(const side of [-1,1])box(air,x+side*4,.035,302,2.1,.57,2.1,C('#315b4b'));
+   light(air,x,303);
+  }
+  for(const x of [9,22,35,48,61])for(const side of [-1,1])
+   q(air,x,runway.z+side*23,4,.58,.073,mark);
   return [{x:-247,z:360,r:84,h:8,mesh:coast.bake(true)},{x:-36,z:360,r:134,h:12,mesh:air.bake(true)}];
  }
  return {home,grounds,gate,suite,garage,pads,bays,airfield,marina,inlet,runway,aircraft,yachts,annexBlock,build,buildAnnex,doors,nearbyDoor,toggleDoor,updateDoors,doorObstacles,drawDoors};
