@@ -21,7 +21,8 @@ const KuroMap=(()=>{
  {id:'circuit',name:'Halo Grand Prix',area:'Halo Park',x:-396,z:-22,mark:'R',color:'#ff9960'},
  {id:'glasswater',name:'Glasswater Conservatory',area:'Glasswater',x:-684,z:-138,mark:'G',color:'#93cf9b'},
  {id:'beacon',name:'Beacon Steps Lookout',area:'Beacon Steps',x:-612,z:294,mark:'B',color:'#c5b8ec'});
- const area=(x,z)=>x< -504?(z>220?'Beacon Steps':z<0?'Glasswater':x> -576?'Tidecross':'Copperbell'):x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
+ places.push({id:'marina',name:'Riverglass Marina',area:'Riverwalk',x:-52,z:89,mark:'≈',color:'#5ce4cf'});
+ const area=(x,z)=>x>=-72&&x<303&&z>=75&&z<=139?"Riverglass":x< -504?(z>220?'Beacon Steps':z<0?'Glasswater':x> -576?'Tidecross':'Copperbell'):x>=72&&z>=276?'Meridian Point':x<-288&&z<-282?'Airport District':z>288?'Vesper Ridge':z< -288?(x< -215?'Solstice Flats':'Southline'):x< -288?'Halo Park':x>150?'Azure Docks':z>75?'Prism Heights':x< -88&&z<35?'Garden Loop':'Lantern Ward';
  for(const station of AirportArt.stations){
   if(station.x===57 && station.z===207) continue;
   places.push({id:'metro-'+station.x,name:station.name+' Station',area:area(station.x,station.z),x:station.x,z:station.z,mark:'M',color:'#56dace'});
@@ -32,7 +33,7 @@ const KuroMap=(()=>{
 const CityModel=(()=>{
  const R=Renderer, C=R.hex, palette={road:C('#22323c'),pave:C('#697275'),curb:C('#8b999a'),dark:C('#202c39'),steel:C('#516572'),blue:C('#57d6ef'),pink:C('#f184bc'),gold:C('#ffad68'),white:C('#d8e8df'),plant:C('#34685e'),wood:C('#8e6654')};
  const aircraftMeshes={},crowdMeshes=[];
- const obstacles=[],chunks=[],lamps=[],signs=[],parked=[],people=[],traffic=[];let proxyCars=[],radarMesh,coastMesh,ready=false,emitter,vehicles=[],gpMeshes=[],bodies=[],train,rideShadow;let seed=888017;
+ const obstacles=[],chunks=[],lamps=[],signs=[],parked=[],people=[],traffic=[];let canopy;let proxyCars=[],radarMesh,coastMesh,ready=false,emitter,vehicles=[],gpMeshes=[],bodies=[],train,rideShadow;let seed=888017;
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647},choice=a=>a[Math.floor(rand()*a.length)],mult=(v,s)=>v.map(n=>n*s);
  const q=(m,x,z,w,d,y,c,mat=0)=>{m.mat=mat;m.quad([x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],c);m.mat=0};
  function box(m,x,y,z,w,h,d,c,mat=0){m.mat=mat;m.box(x,y,z,w,h,d,c);m.mat=0}
@@ -132,6 +133,9 @@ const CityModel=(()=>{
   }
  }
  function makeBlock(i,j){const m=new R.Mesh(),bx=i*72,bz=j*72,cx=bx+36,cz=bz+36,area=KuroMap.area(cx,cz),market=i===-1&&j===0,garden=i===-3&&j===-2,spire=i===-2&&j===2;
+ if(j===1&&i>=-1){
+ for(const bank of [bz+9,bz+63]){q(m,cx,bank,72,18,.02,palette.pave,5);for(const k of [-18,18]){bench(m,cx+k,bank,1);light(m,cx+k+4,bank,1)}}
+ q(m,cx,108,72,36,-1,C('#22566b'),7);chunks.push({x:cx,z:cz,r:54,h:12,mesh:m.bake()});return}
  if(Circuit.inside(cx,cz))return;
  // Divide ground into patches so the canvas renderer can see the near street too.
  for(let a=0;a<4;a++)for(let b=0;b<4;b++)q(m,bx+9+a*18,bz+9+b*18,18.02,18.02,0,palette.road,4);
@@ -149,7 +153,7 @@ const CityModel=(()=>{
  if(i===0&&j===1){box(m,bx+2,11,bz+29,25,2.45,4.65,C('#3e6576'),1);box(m,bx+2,10.85,bz+29,26,.34,4.98,palette.steel);box(m,bx+2,11.02,bz+26.5,25,.12,.13,palette.blue,3)}
  if(j===2){for(let k of [-1,1])box(m,bx+36,.2,bz+4.5+k*2,.65,9.2,.78,palette.steel);box(m,cx,9.1,bz+4.5,72.03,.75,4.6,C('#5c6773'));box(m,cx,9.84,bz+2.35,72,.16,.12,palette.blue,3);if(i===0){box(m,bx+44,9.85,bz+6.7,30,.54,6.1,palette.curb);poster(m,bx+43,12,bz+3.2,15,3.6,6)}}
  chunks.push({x:cx,z:cz,r:57,h:100,mesh:m.bake(true)})}
- function harbor(){for(let j=-6;j<6;j++){let m=new R.Mesh(),z=j*72+36;for(let b=0;b<6;b++){q(m,291,z-30+b*12,23,12.05,.02,palette.pave,5);q(m,346,z-30+b*12,88,12.06,-1,C('#214e66'),7)}box(m,303,.05,z,.29,.62,72,palette.steel);for(let n=0;n<3;n++){bench(m,298,z-20+n*19);light(m,300,z-24+n*24,1)}
+ function harbor(){for(let j=-6;j<6;j++){let m=new R.Mesh(),z=j*72+36;if(j===1){q(m,339,108,102,36,-1,C("#22566b"),7);for(const bank of [81,135])q(m,295.5,bank,15,18,.02,palette.pave,5);for(const bank of [81,135])q(m,346.5,bank,87,18,-1,C("#22566b"),7);chunks.push({x:339,z,r:78,h:2,mesh:m.bake()});continue}for(let b=0;b<6;b++){q(m,291,z-30+b*12,23,12.05,.02,palette.pave,5);q(m,346,z-30+b*12,88,12.06,-1,C('#214e66'),7)}box(m,303,.05,z,.29,.62,72,palette.steel);for(let n=0;n<3;n++){bench(m,298,z-20+n*19);light(m,300,z-24+n*24,1)}
  if(j===1||j===-2){const c=palette.gold;for(let k of [-1,1])box(m,298+k*2,.2,z,1.2,23,1.2,c);box(m,311,22,z,32,1.2,1.4,c);box(m,322,15,z,.12,7,.12,palette.steel);box(m,322,13,z,4,2,3.4,C('#a25154'));box(m,348,-.66,z-2,13,3.8,45,C('#354b61'));box(m,348,3,z+10,9,6,9,C('#859597'));for(let k=0;k<3;k++)box(m,349,3,z-15+k*7.5,9,3.6,6.3,k%2?C('#9e604b'):C('#59838e'))}
  chunks.push({x:320,z,r:70,h:30,mesh:m.bake()})}}
  // Human silhouettes use tapered cross-sections, a facial profile and articulated limbs.
@@ -210,7 +214,7 @@ const CityModel=(()=>{
    ringMesh(m,x,-4,z,135+i%5*15,88+i%4*16,21,14,22+(i*19)%61,C(i%2?'#516b67':'#566e70'),9,a)}
   return m.bake()
  }
- function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
+ function build(){if(ready)return;R.init();for(let i=-7;i<4;i++)for(let j=-6;j<6;j++)if((i>=-4||j>=-4)&&!(i>=1&&j>=4))makeBlock(i,j);harbor();const kit={R,C,box,q,solid,ringMesh,poster,bench,tree,palm,light};for(let i=-10;i<-7;i++)for(let j=-6;j<6;j++)if(j>=-4)chunks.push(Civic.block(i,j,kit));chunks.push(...AirportArt.build(kit),...GarrisonArt.build(kit));chunks.push(Circuit.build(kit));radarMesh=GarrisonArt.radar(kit);coastMesh=coastline(kit);canopy=Waterfront.build(kit);for(const k of ['fighter','heavyheli'])aircraftMeshes[k]=ServiceFleet.aircraft(kit,k);for(const k of ['jet','heli','regional','liner','super'])aircraftMeshes[k]=AirportArt.aircraft(kit,k);
  const barrel=new R.Mesh();box(barrel,0,0,0,.11,.12,.34,palette.dark);box(barrel,0,.03,.17,.076,.06,.04,palette.blue,3);emitter=barrel.bake();
  bodies=[figure('#365467','#be8969',true),figure('#bc735a','#a56d50',false),figure('#7d7291','#cc9f81',false),figure('#487568','#8c5e49',false),figure('#c4aa6d','#d8aa89',false),figure('#567785','#c48e76',false)];
  for(const shirt of ['#365467','#bc735a','#7d7291','#487568','#c4aa6d','#567785']){
@@ -322,7 +326,7 @@ const CityModel=(()=>{
   }
  }
  function bikeRider(c,bodyIndex){
-  const body=bodies[bodyIndex],pose=poseAt(c.x,.04,c.z,c.yaw);
+  const body=bodies[bodyIndex],pose=poseAt(c.x,c.length?-1.34:.04,c.z,c.yaw);
   const lean=-.47-.15*Math.min(1,Math.abs(c.v||0)/38),hip=[0,1.05,-.24];
   object(body.torso,...pose.point([0,hip[1]-.85*Math.cos(lean),hip[2]+.85*Math.sin(lean)]),c.yaw,1,lean);
   for(const side of [-1,1]){
@@ -336,9 +340,9 @@ const CityModel=(()=>{
  }
  function free(x,z,r=.36){if(x< -718+r||x>302-r||z< -430+r||z>430-r)return false;return !nearbyObstacles(x,z,r).some(o=>Math.abs(x-o.x)<o.w+r&&Math.abs(z-o.z)<o.d+r)}
  function sight(x,z,y){if(y>=6.95&&y<=8.24&&z>=-344&&z<=-299&&Math.abs(x+365)>6.5&&Math.abs(x+365)<41.5)return true;return nearbyObstacles(x,z,.22).some(o=>y<o.h+.25&&Math.abs(x-o.x)<o.w+.22&&Math.abs(z-o.z)<o.d+.22)}
- function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):car?8.5:4.2,focus=[p.x,(car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
+ function render(state){const p=state.player,air=state.aircraft,car=state.driven||air,dist=air?(air.size?14*air.size+6:air.kind==='heavyheli'?26:21):state.boat?Math.max(6,state.boat.length*.9):car?8.5:4.2,focus=[p.x,(state.boat?-.35:car?1.4:1.49)+p.lift,p.z],sy=Math.sin(state.look),cy=Math.cos(state.look);let eye=focus.slice();
  const high=air?Math.min(1,air.y/75):0;const steep=air?(state.viewBlend||0):0;
- for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
+ for(let j=1;j<=16;j++){const t=j/16,xx=focus[0]-sy*dist*t,zz=focus[2]-cy*dist*t,yy=focus[1]+(air?7+high*11+steep*37:state.boat?dist*.35:car?2.35:1.04)*t+state.pitch*t*3;if(sight(xx,zz,yy))break;eye=[xx,yy,zz]}
  eye[0]+=cy*.22;eye[2]-=sy*.22;let target=[focus[0]+sy*2.8,focus[1]+state.pitch*.26-(air?2.8+high*4+steep*4:0),focus[2]+cy*2.8];
  if(state.weapon&&!car){eye[0]+=cy*.65;eye[2]-=sy*.65;eye[1]=p.lift+1.95+state.pitch*.65;target=[p.x+sy*24,p.lift+1.35+state.pitch*.3,p.z+cy*24]}
  if(state.seated&&!state.down){eye=[Circuit.x+21,9,Circuit.z+133];target=[Circuit.x+40,1,Circuit.z+105]}
@@ -348,7 +352,7 @@ const CityModel=(()=>{
   return depth+r>0&&depth-r<limit&&side<Math.max(0,depth)*cam.w/(cam.h*cam.lens)+r*1.7&&vertical<Math.max(0,depth)/cam.lens+r*1.6};
 
  if(state.raceGate){for(const lane of [-8.6,8.6]){const g=Circuit.pos(state.raceGate*Math.PI/8,lane);R.halo([g.x,3,g.z],2,"188,255,82",.95,1)}}
- if(air)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,184)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
+ if(air||state.boat||state.swim||p.x>230)R.draw(coastMesh);if(visible(Circuit.x,Circuit.z,184)){const rival=Circuit.pos(state.raceAngle??state.time*.35,3);object(vehicles[7],rival.x,.04,rival.z,rival.yaw)}
  for(const c of chunks){const radius=Math.hypot(c.r,c.h*.5);if(!visible(c.x,c.z,radius,c.h*.5))continue;
   const range=Math.hypot(c.x-p.x,c.z-p.z,(air?.y||0)*.78);const far=c.far=range>(R.accelerated?155:90)+(c.far?-12:12);
   R.draw(far&&c.mesh.distant?c.mesh.distant:c.mesh)}
@@ -367,9 +371,21 @@ const CityModel=(()=>{
  for(const u of state.units||[]){if(visible(u.x,u.z,6))drawVehicle(u);
   const o=u.officer;if(o&&visible(o.x,o.z,2))person(o.x,o.down>0?-.7:0,o.z,o.yaw,5,o.stride,o.down>0?0:o.moving?.92:.04,o.down>0?1:0)}
 
- object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else playerWalk(p,state.time,sidewalk)}
+ object(train,(state.time*11+70)%640-320,10.01,148.5,0);if(!car&&!state.boat&&!state.swim){const sidewalk=Math.abs(((p.x+3600+36)%72)-36)>7.1&&Math.abs(((p.z+3600+36)%72)-36)>7.1;R.draw(R.shadow,[p.x,sidewalk?.197:.023,p.z],[.17,0,0],[0,1,0],[.07,0,.13]);if(state.down){const body=bodies[0];object(body.torso,p.x,.21,p.z,p.yaw,1,-1.52);for(const k of [-1,1]){object(body.thigh,p.x+k*.14,.20,p.z,p.yaw,1,1.45);object(body.shin,p.x+k*.14,.17,p.z+.39*Math.cos(p.yaw),p.yaw,1,1.48)}}else if(state.chute?.open){const body=bodies[0],pose=poseAt(p.x,p.lift,p.z,p.yaw);
+ object(body.torso,p.x,p.lift,p.z,p.yaw);for(const side of [-1,1]){const hand=[side*.38,1.81,.09],foot=[side*.15,.16,.23];pose.chain(body.arm,body.fore,[side*.23,1.38,0],hand,[side,-.2,0],.29,.265);object(body.hand,...pose.point(hand),p.yaw);pose.chain(body.thigh,body.shin,[side*.11,.85,0],foot,[0,0,1],.399,.367);object(body.shoe,...pose.point(foot),p.yaw)}}
+ else playerWalk(p,state.time,sidewalk)}
  if(car&&car.kind===4)bikeRider(car,0);
  if(state.weapon&&!car){const a=state.look,cs=Math.cos(a),sn=Math.sin(a);object(emitter,p.x+cs*.26+sn*.28,p.lift+1.32,p.z-sn*.26+cs*.28,a)}
+ for(const b of Waterfront.fleet)if(visible(b.x,b.z,b.length))object(b.mesh,b.x,-.84+.045*Math.sin(state.time*2+b.length),b.z,b.yaw);
+ if(state.swim&&!car&&!state.boat){
+ const body=bodies[0],pose=poseAt(p.x,-1.06+.035*Math.sin(state.time*3),p.z,p.yaw);
+ object(body.torso,...pose.point([0,-.61,-.91]),p.yaw,1,-.85);
+ for(const side of [-1,1]){const t=state.time*3.8+(side>0?Math.PI:0),hand=[side*(.36+.16*Math.sin(t)),.03+.14*Math.cos(t),.28+.43*Math.cos(t)];
+ pose.chain(body.arm,body.fore,[side*.23,.30,.13],hand,[side,-.2,-.4],.29,.265);object(body.hand,...pose.point(hand),p.yaw);
+ const foot=[side*.13,-.42+.12*Math.sin(t),-1.07];pose.chain(body.thigh,body.shin,[side*.12,-.05,-.30],foot,[0,-1,0],.399,.367);object(body.shoe,...pose.point(foot),p.yaw)}
+ }
+ if(state.boat&&state.boat.length<=7)bikeRider({...state.boat,z:p.z,yaw:p.yaw},0);
+ if(state.chute?.open)object(canopy,p.x,p.lift,p.z,p.yaw);
  R.end();R.effectFrame();const wet=Math.max(0,1-Math.hypot((p.x+32)/60,(p.z-15)/54,p.lift/32));
  if(wet>0){
   for(const x of [-38,-26]){R.halo([x,4.55,9.5],1.55,'255,39,134',wet*.85);R.halo([x,.24,9.2],4,'34,225,255',wet*.65,.24)}

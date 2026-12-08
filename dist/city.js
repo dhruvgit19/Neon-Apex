@@ -109,7 +109,7 @@ const City=(()=>{
   ImpactFX.blood(p.x,p.lift+1.2,p.z);sound('impact',.45);vitals();damageUntil=s.time+.28;
   $('#vitals').classList.add('hit');if(!health)downed(cause)
  }
- function recover(){
+ function recover(){s.roof=false;s.swim=false;s.boat=s.chute=null;
   if(!s.down)return;const ward=known('medical');s.down=false;s.weapon=0;s.shot=null;health=100;kits=3;bureau.reset();
   ImpactFX.clear?.();Object.assign(p,{x:ward.x,z:ward.z,lift:0,vy:0,vx:0,vz:0,yaw:Math.PI});s.look=p.yaw;
   $('#cityHud').inert=false;$('#app').classList.remove('downed');$('#aftermath').hidden=true;resumeCity();vitals();persist();toast('Discharged · full health',3)
@@ -206,13 +206,17 @@ const City=(()=>{
  function clearInput(){pressed.clear();stick.x=stick.y=0;stickPointer=null;drag=null;$('#stick i').style.transform='';p.vx=p.vz=0}
  function enter(startId=null){close();audioStart();NeonAudio.scene('city');phase='city';page='city';$('#app').className='citygame';$('#hub').hidden=true;$('#cityHud').hidden=false;document.title='Neon Apex — Kuro Bay';$('#world').setAttribute('aria-label','Kuro Bay city in third person');clearInput();model.build();if(!ready){s.weapon=0;restore();ready=true}
  if(health===0){downed(s.cause);return}vitals();
- if(startId&&!underway()&&!bureau.status().stars){const dest=known(startId);if(dest){if(s.aircraft){Aviation.reset(s.aircraft);s.aircraft=null;NeonAudio.flight(null,0,0)}if(s.driven)s.driven.v=0;s.driven=null;p.x=dest.x;p.z=dest.id==='circuit'?Circuit.z+102:dest.z;p.lift=p.vy=0;s.look=p.yaw=['airport','circuit'].includes(dest.id)?Math.PI:.13}}
+ if(startId&&!underway()&&!bureau.status().stars){const dest=known(startId);if(dest){s.boat=s.chute=null;s.swim=false;if(s.aircraft){Aviation.reset(s.aircraft);s.aircraft=null;NeonAudio.flight(null,0,0)}if(s.driven)s.driven.v=0;s.driven=null;p.x=dest.x;p.z=dest.id==='circuit'?Circuit.z+102:dest.z;p.lift=p.vy=0;s.look=p.yaw=['airport','circuit'].includes(dest.id)?Math.PI:.13}}
  lastFrame=performance.now();uiTime=0;toast('KURO BAY  /  FREE ROAM');refresh(true);model.render(s)}
  function leave(){NeonAudio.flight(null,0,0);persist();clearInput();close();title()}
  function resumeCity(){if(s.down)return;close();phase='city';clearInput();lastFrame=performance.now();audioStart();NeonAudio.scene('city');refresh(true)}
  function pauseCity(){if(page!=='city'||s.down)return;NeonAudio.flight(null,0,0);phase='city-pause';clearInput();NeonAudio.motion(0,0,0,false);NeonAudio.scene('pause');persist();panel('city-pause','<div class="eyebrow"><b></b>KURO BAY</div><h2>City <span>paused</span></h2>',[['Resume exploring',resumeCity],['City map',atlas],['Controls',controls],['Sound mixer',()=>soundPanel(pauseCity)],['Return to title',leave]])}
  function controls(){const line=(a,b)=>'<div class="row"><span>'+a+'</span><kbd>'+b+'</kbd></div>';panel('city-guide','<div class="eyebrow"><b></b>OPEN WORLD</div><h2>City <span>controls</span></h2>'+line('Walk, accelerate and steer','WASD / arrows')+line('Look around','Drag or Q / R')+line('Sprint / jump','Shift / Space')+line('Take or exit a vehicle','E / F')+line('Talk / select equipment','T / 1–3')+line('Fire equipped weapon','J / click')+line('Brake or reverse','S / ↓')+line('Horn / handbrake','H / Space')+line('Air throttle / turn','W S / A D')+line('Climb / descend','Space / Shift')+line('Chase / overhead view','V')+line('Scenic postcard','B at a viewpoint')+line('Open city map','M')+(touch?'<p>Move with the left stick. Drag the street view to look around.</p>':''),[['Back',pauseCity]])}
  function accessCar(){if(phase!=='city')return;
+ if(s.chute){s.chute.open=true;return}
+ if(s.aircraft&&s.aircraft.y>2){const a=s.aircraft;s.chute={open:false,vx:Math.sin(a.yaw)*a.v,vz:Math.cos(a.yaw)*a.v,vy:a.vy||0};s.aircraft=null;Aviation.reset(a);NeonAudio.flight(null,0,0);toast('Freefall · E to open parachute');return}
+ if(s.boat){const b=s.boat;b.v=0;s.boat=null;for(const side of [-1,1]){const x=b.x+Math.cos(b.yaw)*side*(b.beam/2+1),z=b.z-Math.sin(b.yaw)*side*(b.beam/2+1);if(Waterfront.water(x,z)){p.x=x;p.z=z;break}}s.swim=true;p.lift=0;return}
+ const vessel=!s.aircraft&&!s.driven&&Waterfront.nearby(p);if(vessel){s.boat=vessel;s.swim=false;s.weapon=0;p.x=vessel.x;p.z=vessel.z;p.yaw=s.look=vessel.yaw;return}
  const craft=s.aircraft||(!s.driven&&nearestAircraft());
  if(craft){
   if(s.aircraft){if(craft.y>.25||craft.v>3){toast('Land and reduce throttle to exit');return}
@@ -232,6 +236,24 @@ const City=(()=>{
  function closestCar(){const pick=candidate();return pick?{...pick.car,moving:pick.source!=='parked'}:null}
  function jump(){if(phase!=='city'||s.driven||s.aircraft||p.lift>.015||p.vy>0)return;p.vy=5.7;sound('jump')}
  function motion(dt){const left=pressed.has('a')||pressed.has('arrowleft'),right=pressed.has('d')||pressed.has('arrowright'),up=pressed.has('w')||pressed.has('arrowup'),down=pressed.has('s')||pressed.has('arrowdown');let side=clamp(Number(right)-Number(left)+stick.x,-1,1),forward=clamp(Number(up)-Number(down)-stick.y,-1,1);const turnKey=Number(pressed.has('r'))-Number(pressed.has('q'));s.look+=turnKey*1.9*dt;if(turnKey)lookLock=1.4;lookLock=Math.max(0,lookLock-dt);impactTime-=dt;
+ if(s.chute){const c=s.chute,open=c.open;
+ p.yaw+=side*dt*(open?1.45:.65);s.look=p.yaw;
+ const speed=open?8+forward*3:forward*4,drag=open?1.4:.22;
+ c.vx+=(Math.sin(p.yaw)*speed-c.vx)*(1-Math.exp(-drag*dt));c.vz+=(Math.cos(p.yaw)*speed-c.vz)*(1-Math.exp(-drag*dt));
+ const terminal=open?4.4+forward*1.2+Math.abs(side)*.9:48;c.vy=(c.vy-9.81*dt)/(1+9.81*Math.abs(c.vy)*dt/(terminal*terminal));
+ const nx=p.x+c.vx*dt,nz=p.z+c.vz*dt;
+ if(!model.sight(nx,nz,p.lift+.6)){p.x=nx;p.z=nz}
+ p.lift+=c.vy*dt;const roof=model.nearbyObstacles(p.x,p.z,.35).reduce((h,o)=>Math.abs(o.x-p.x)<o.w+.3&&Math.abs(o.z-p.z)<o.d+.3?Math.max(h,o.h):h,0);
+ if(p.lift<=roof){if(roof&&open){s.chute=null;s.roof=true;p.lift=roof;p.vy=p.vx=p.vz=0;toast("Rooftop landing");return}
+ const hard=c.vy< -14;s.chute=null;p.lift=0;p.vx=p.vz=p.vy=0;s.swim=Waterfront.water(p.x,p.z);if(hard&&!s.swim)hurt(100,'Hard landing');else toast(s.swim?'Splashdown':'Landed')}return}
+ if(s.roof){const x=p.x+dt*3*(Math.cos(s.look)*side+Math.sin(s.look)*forward),z=p.z+dt*3*(Math.cos(s.look)*forward-Math.sin(s.look)*side);
+ const roof=model.nearbyObstacles(x,z,.4).reduce((h,o)=>Math.abs(o.x-x)<o.w+.3&&Math.abs(o.z-z)<o.d+.3?Math.max(h,o.h):h,0);
+ if(roof<=p.lift+.3){p.x=x;p.z=z;if(side||forward)p.yaw=s.look+Math.atan2(side,forward);p.stride+=dt*7;p.anim=Math.min(1,Math.hypot(side,forward));if(roof<p.lift-.5){s.roof=false;s.chute={open:false,vx:0,vz:0,vy:0}}else p.lift=roof}return}
+ if(s.boat){const b=s.boat;Waterfront.sail(b,dt,side,forward);p.x=b.x;p.z=b.z;p.yaw=b.yaw;s.look+=angle(s.look,b.yaw)*(1-Math.exp(-dt*3));p.lift=b.beam*.48;return}
+ if(!s.aircraft&&!s.driven&&(s.swim||Waterfront.water(p.x,p.z))){s.swim=true;p.lift=-1.12;
+ const dx=Math.cos(s.look)*side+Math.sin(s.look)*forward,dz=-Math.sin(s.look)*side+Math.cos(s.look)*forward,step=dt*2.8/Math.max(1,Math.hypot(dx,dz));
+ const x=p.x+dx*step,z=p.z+dz*step;if(Waterfront.water(x,z)){p.x=x;p.z=z}else if(model.free(x,z,.4)){p.x=x;p.z=z;s.swim=false;p.lift=0;p.vy=0;p.vx=p.vz=0}
+ if(dx||dz)p.yaw=Math.atan2(dx,dz);return}
  if(s.aircraft){
   const a=s.aircraft,climb=Number(pressed.has(' '))-Number(pressed.has('shift'));
   const event=Aviation.tick(a,dt,side,forward,climb,model);
@@ -307,7 +329,10 @@ const City=(()=>{
  if(air){$('#viewFlight').textContent=s.survey?'View · Overhead':'View · Chase';$('#viewFlight').setAttribute('aria-pressed',String(!!s.survey))}
  if(air||near){b.hidden=!!air&&(air.y>.25||air.v>3);b.textContent=air?'E · Exit aircraft':'E · Board '+near.name}
  if(air){$('#travelMode').textContent=air.name.toUpperCase();$('#vehicleSpeed').textContent=Math.round(air.v*3.6)+' km/h';$('#cityGoal').textContent='ALT '+Math.round(air.y)+' m  ·  THR '+Math.round(air.power*100)+'%';$('#controlLine').textContent='W/S THROTTLE · A/D TURN · SPACE CLIMB · SHIFT DESCEND · V VIEW';if(airArmed()){$('#fireTouch').hidden=false;$('#fireTouch').textContent=touch?'Fire':'J · '+(air.kind==='fighter'?'Nova cannon':'Arc emitter');if(!touch)$('#controlLine').textContent+=' · J FIRE'}$('#jumpTouch').textContent='Climb';$('#runTouch').textContent='Descend';$('#equip').hidden=$('#talkNpc').hidden=true}
- else if(!s.driven&&p.x>75&&p.z>=275&&p.z<315){$('#cityGoal').textContent='Motor pool ahead · flight deck beyond'}
+ if(air&&air.y>2){b.hidden=false;b.textContent='E · Bail out'}
+ if(!air&&!c){const vessel=Waterfront.nearby(p);if(s.boat||vessel||s.chute){b.hidden=false;b.textContent=s.chute?(s.chute.open?'Canopy open':'E · Deploy parachute'):s.boat?'E · Enter water':'E · Board '+vessel.name}
+ if(s.boat||s.swim||s.chute){$('#travelMode').textContent=s.boat?.name||(s.swim?'Swimming':s.chute.open?'Parachuting':'Freefall');$('#vehicleSpeed').textContent=s.boat?Math.round(Math.abs(s.boat.v)*3.6)+' km/h':s.chute?Math.round(p.lift)+' m':'Riverglass';$('#controlLine').textContent=s.chute?'A/D TURN · W DIVE · S FLARE · E DEPLOY':s.boat?'W/S THROTTLE · A/D HELM · E EXIT':'WASD SWIM · APPROACH BANK TO CLIMB OUT'}}
+ if(!s.driven&&p.x>75&&p.z>=275&&p.z<315){$('#cityGoal').textContent='Motor pool ahead · flight deck beyond'}
  else if(p.x< -315&&p.x> -410&&p.z< -284&&p.z> -347&&!s.driven){$('#cityGoal').textContent=p.z>-303?'Departures · main entrance':p.z>-333?'Concourse · gates straight ahead':Math.sin(s.time*.8)>.12?'Apron beacon · scanning':'Apron beacon · clear'}}
  function updateActions(){
   const door=wardDoor(),button=$('#wardAction');button.hidden=!door;

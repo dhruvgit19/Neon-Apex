@@ -20,6 +20,7 @@ function soundPanel(back=close){
 $('#audio').onclick=()=>soundPanel();setAudio();audioMix();
 
 const startingDistricts=[
+ {name:'Riverglass Marina',description:'Yachts & river promenade',place:'marina'},
  {name:'Lantern Ward',description:'Night market & street life',place:'market'},
  {name:'Kuro Bay Airport',description:'Departures, runway & flight',place:'airport'},
  {name:'Fort Meridian',description:'Naval air station & motor pool',place:'meridian'},

@@ -25,7 +25,7 @@ const CityMaterials=(()=>{
  c+=stripe*glint*tint*.64+vec3(.009,.012,.015);}
  else if(mat>4.5&&mat<5.5){vec2 tile=abs(fract(wp.xz/2.)-.5);c*=mix(1.,.65,smoothstep(.478,.499,max(tile.x,tile.y))*farFade);c+=.024*hash(floor(wp.xz*.5));}
  else if(mat>5.5&&mat<6.5){vec2 grid=fract(vec2((wp.x+wp.z)*.43,wp.y*.48));float glass=step(.06,grid.x)*step(.09,grid.y);float shelf=step(.89,fract(wp.y*1.25));float goods=step(.43,hash(floor(vec2((wp.x+wp.z)*2.6,wp.y*1.25))))*step(.38,fract(wp.y*1.25));vec3 warmth=mix(vec3(.12,.24,.28),vec3(.90,.54,.26),.38+.45*hash(floor(vec2((wp.x+wp.z)*.37,wp.y*.48))));c=mix(col*.45,warmth*(.85-.26*goods-.26*shelf)+.035*sin((wp.x+wp.z)*2.4+wp.y),glass);}
- else if(mat>6.5&&mat<7.5){float wave=sin(wp.z*4.+tick*2.+3.*sin(wp.x*.09))+sin(wp.z*9.+tick);c+=vec3(.04,.27,.35)*smoothstep(.4,1.85,wave)*(.4+.6*sin(wp.x*.08)*sin(wp.x*.08));}
+ else if(mat>6.5&&mat<7.5){vec2 w=wp.xz-vec2(tick*.85,0.);float wave=sin(w.x*1.2+w.y*2.7+2.*sin(w.x*.37))+sin(w.y*3.2-w.x*.74+sin(w.y*.63));c+=vec3(.045,.17,.21)*smoothstep(.65,1.96,wave)*exp(-depth*.034);}
  else if(mat>9.5){float id=floor(mat-10.+.1);vec2 p=(vec2(mod(id,2.),floor(id/2.))+clamp(st,vec2(.002),vec2(.998)))/vec2(2.,4.);c=texture2D(posters,p).rgb*1.18;}
  if(mat<9.5&&abs(mat-3.)>.1&&mat<6.5){
  float shade=max(max(cover(wp,3.)*.86,cover(wp,11.)*.86),max(cover(wp,27.)*.80,cover(wp,53.)*.72));
