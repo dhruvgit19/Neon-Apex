@@ -195,8 +195,13 @@ const City=(()=>{
  else {const car=model.parked.find(c=>distance(c,p)<1.23);if(car){for(let k of [1,-1]){let x=car.x+k*2.45*Math.cos(car.yaw),z=car.z-k*2.45*Math.sin(car.yaw);if(model.free(x,z,.42)){p.x=x;p.z=z;break}}}}
  Aviation.restore(data.airfleet);if(Number.isInteger(data.airSeat)&&Aviation.fleet[data.airSeat]){s.aircraft=Aviation.fleet[data.airSeat];s.driven=null;Object.assign(p,{x:s.aircraft.x,z:s.aircraft.z,lift:s.aircraft.y,yaw:s.aircraft.yaw});s.look=p.yaw}
  bureau.restore(data.heat);
+ // Commit the restored balance and clear the pending stake in the same snapshot.
+ if(Number.isSafeInteger(data.pendingRaceStake)&&data.pendingRaceStake>0){
+  credits+=data.pendingRaceStake;
+  save('city-progress',{...data,credits,pendingRaceStake:0});
  }
- function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{story,kits,health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
+ }
+ function persist(){const tank=model.parked.find(c=>c.kind===6),cars=model.parked.filter(c=>c.kind!==6);save('city-progress',{story,kits,health,postcards:[...postcards],cause:s.cause,tankClaimed:!!tank?.claimed,tank:tank?[tank.x,tank.z,tank.yaw]:null,tankSeat:!!tank&&s.driven===tank,survey:!!s.survey,airSeat:Aviation.fleet.indexOf(s.aircraft),airfleet:Aviation.fleet,credits,pendingRaceStake:race?.stake??0,deliveries,seen:[...discovered],heat:bureau.save(),weapon:s.weapon,taken:model.parked.filter(c=>c.taken).map(c=>({kind:c.kind,x:c.x,z:c.z,yaw:c.yaw,id:c.sourceId})),job,target:atlasTarget,x:p.x,z:p.z,yaw:p.yaw,seat:cars.indexOf(s.driven),cars:cars.map(c=>[c.x,c.z,c.yaw])})}
  function toast(text,seconds=2.1){$('#cityToast').textContent=text;toastEnd=s.time+seconds}
  function clearInput(){pressed.clear();stick.x=stick.y=0;stickPointer=null;drag=null;$('#stick i').style.transform='';p.vx=p.vz=0}
  function enter(startId=null){close();audioStart();NeonAudio.scene('city');phase='city';page='city';$('#app').className='citygame';$('#hub').hidden=true;$('#cityHud').hidden=false;document.title='Neon Apex — Kuro Bay';$('#world').setAttribute('aria-label','Kuro Bay city in third person');clearInput();model.build();if(!ready){s.weapon=0;restore();ready=true}
